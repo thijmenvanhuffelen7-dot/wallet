@@ -1,0 +1,37 @@
+import { Pressable, Text, View } from 'react-native';
+import { formatAmount, formatEur } from '../format';
+import type { Token } from '../mock';
+import { colors, space, type } from '../theme';
+import { ChangeText, TokenIcon } from './ui';
+
+export function TokenRow({ token, onPress }: { token: Token; onPress?: () => void }) {
+  const value = token.balance * token.priceEur;
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        paddingVertical: space.md,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <TokenIcon symbol={token.symbol} color={token.color} />
+      <View style={{ flex: 1 }}>
+        <Text style={type.list}>{token.name}</Text>
+        <Text style={type.small}>
+          {formatAmount(token.balance)} {token.symbol}
+        </Text>
+      </View>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Text style={type.list}>{formatEur(value)}</Text>
+        <ChangeText pct={token.change24h} />
+      </View>
+    </Pressable>
+  );
+}
+
+export function EmptyState({ text }: { text: string }) {
+  return <Text style={[type.small, { textAlign: 'center', padding: space.xxl, color: colors.textSecondary }]}>{text}</Text>;
+}
