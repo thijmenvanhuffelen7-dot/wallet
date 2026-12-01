@@ -1,13 +1,18 @@
-// Scherm 12 – NFT's. Fase 2: Helius DAS API (getAssetsByOwner), spam verbergen.
+// Scherm 12 – NFT's: Helius DAS (getAssetsByOwner) via Supabase, spam verbergen.
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useNfts } from '../src/api/hooks';
+import { useSettings } from '../src/settings';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState } from '../src/components/TokenRow';
-import { Header } from '../src/components/ui';
-import { nfts, type Nft } from '../src/mock';
+import { Header, QueryState } from '../src/components/ui';
+import type { Nft } from '../src/types';
 import { colors, radius, space, type } from '../src/theme';
 
 export default function Nfts() {
+  const query = useNfts();
+  const { settings } = useSettings();
+  const nfts = (query.data ?? []).filter((n) => !(settings.hideSpam && n.spam));
   const byCollection = nfts.reduce<Record<string, Nft[]>>((acc, n) => {
     (acc[n.collection] ??= []).push(n);
     return acc;
@@ -16,8 +21,12 @@ export default function Nfts() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="NFT's" />
-      <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 48 }}>
-        {nfts.length === 0 && <EmptyState text="Nog geen NFT's in deze wallet." />}
+      <ScrollView
+        contentContainerStyle={{ padding: space.lg, paddingBottom: 48 }}
+        refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.accent} />}
+      >
+        <QueryState loading={query.isLoading} error={query.error} onRetry={() => query.refetch()} />
+        {query.isSuccess && nfts.length === 0 && <EmptyState text="Nog geen NFT's in deze wallet." />}
         {Object.entries(byCollection).map(([collection, items]) => (
           <View key={collection} style={{ marginBottom: space.xl }}>
             <Text style={[type.list, { marginBottom: space.md }]}>
@@ -25,8 +34,12 @@ export default function Nfts() {
             </Text>
             <View style={styles.grid}>
               {items.map((n) => (
-                <Pressable key={n.id} style={styles.item} onPress={() => router.push(`/nft/${n.id}`)}>
-                  <View style={[styles.image, { backgroundColor: n.color }]} />
+                <Pressable key={n.id} style={styles.item} onPress={() => router.push(`/nft/${encodeURIComponent(n.id)}`)}>
+                  {n.image ? (
+                    <Image source={{ uri: n.image }} style={[styles.image, { backgroundColor: n.color }]} />
+                  ) : (
+                    <View style={[styles.image, { backgroundColor: n.color }]} />
+                  )}
                   <Text style={[type.body, { marginTop: space.sm, fontSize: 15 }]} numberOfLines={1}>
                     {n.name}
                   </Text>

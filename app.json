@@ -8,7 +8,12 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "app.orbit.wallet"
+      "bundleIdentifier": "app.orbit.wallet",
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Orbit gebruikt Face ID om transacties te bevestigen.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +23,12 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.orbit.wallet"
+      "package": "app.orbit.wallet",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -29,9 +39,27 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Orbit gebruikt de camera om QR-codes van wallet-adressen te scannen."
+          "cameraPermission": "Orbit gebruikt de camera om QR-codes van wallet-adressen te scannen.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
-      ]
+      ],
+      "expo-web-browser",
+      "expo-secure-store",
+      "expo-apple-authentication",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Orbit gebruikt Face ID om transacties te bevestigen."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#89CFF0"
+        }
+      ],
+      "react-native-quick-crypto"
     ],
     "scheme": "orbit",
     "backgroundColor": "#000000",

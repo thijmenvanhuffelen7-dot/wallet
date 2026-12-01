@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
-import type { Candle } from '../mock';
+import type { Candle } from '../types';
 import { colors } from '../theme';
 
 export function CandleChart({ candles, height = 220 }: { candles: Candle[]; height?: number }) {
   const [width, setWidth] = useState(0);
+  if (candles.length === 0) return <View style={{ height }} />;
   const max = Math.max(...candles.map((c) => c.h));
   const min = Math.min(...candles.map((c) => c.l));
   const y = (v: number) => ((max - v) / (max - min || 1)) * (height - 8) + 4;

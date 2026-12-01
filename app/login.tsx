@@ -1,4 +1,4 @@
-// Scherm 2 – E-mail + 6-cijferige code. Fase 1: vervang door Privy useLoginWithEmail().
+// Scherm 2 – E-mail + 6-cijferige code via Privy (useLoginWithEmail).
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
@@ -21,10 +21,15 @@ export default function Login() {
   async function submitEmail() {
     setBusy(true);
     setError(null);
-    await sendEmailCode(email.trim());
-    setBusy(false);
-    setStep('code');
-    setTimeout(() => codeInput.current?.focus(), 100);
+    try {
+      await sendEmailCode(email.trim());
+      setStep('code');
+      setTimeout(() => codeInput.current?.focus(), 100);
+    } catch (e) {
+      setError('Code versturen mislukt: ' + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function submitCode(value: string) {
@@ -32,7 +37,10 @@ export default function Login() {
     const ok = await verifyEmailCode(value);
     setBusy(false);
     if (ok) router.replace('/home');
-    else setError('Code klopt niet. Probeer het opnieuw.');
+    else {
+      setError('Code klopt niet. Probeer het opnieuw.');
+      setCode('');
+    }
   }
 
   return (
@@ -55,6 +63,7 @@ export default function Login() {
               style={styles.input}
               onSubmitEditing={() => emailValid && submitEmail()}
             />
+            {error && <Text style={[type.small, { color: colors.loss }]}>{error}</Text>}
           </View>
         ) : (
           <View style={{ gap: space.lg }}>
@@ -83,7 +92,7 @@ export default function Login() {
               style={styles.hidden}
             />
             {error && <Text style={[type.small, { color: colors.loss }]}>{error}</Text>}
-            <Pressable onPress={() => sendEmailCode(pendingEmail ?? email)}>
+            <Pressable onPress={() => sendEmailCode(pendingEmail ?? email).catch(() => setError('Opnieuw sturen mislukt.'))}>
               <Text style={[type.small, { color: colors.accent }]}>Code opnieuw sturen</Text>
             </Pressable>
           </View>

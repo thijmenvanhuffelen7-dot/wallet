@@ -1,0 +1,24 @@
+# Supabase CLI-config (alleen wat Orbit nodig heeft).
+# De functies doen zelf de auth-check (Privy access token), dus de Supabase JWT-check staat uit.
+project_id = "orbit"
+
+[functions.rpc]
+verify_jwt = false
+
+[functions.portfolio]
+verify_jwt = false
+
+[functions.activity]
+verify_jwt = false
+
+[functions.nfts]
+verify_jwt = false
+
+[functions.market]
+verify_jwt = false
+
+[functions.profile]
+verify_jwt = false
+
+[functions.helius-webhook]
+verify_jwt = false

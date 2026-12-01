@@ -1,21 +1,24 @@
-// Scherm 7 – Gelukt.
+// Scherm 7 – Gelukt (voor versturen, swappen en staken).
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../src/components/Icon';
 import { Button } from '../src/components/ui';
-import { formatAmount, shortAddress } from '../src/format';
+import { explorerTx } from '../src/config';
 import { useSendDraft } from '../src/send';
 import { colors, space, type } from '../src/theme';
 
 export default function Success() {
-  const { draft, setDraft } = useSendDraft();
+  const { result, setDraft, setResult } = useSendDraft();
 
   function done() {
     setDraft(null);
+    setResult(null);
     router.dismissTo('/home');
   }
+
+  const real = !!result?.signature && result.signature !== 'DEMO';
 
   return (
     <SafeAreaView style={styles.root}>
@@ -23,21 +26,17 @@ export default function Success() {
         <View style={styles.check}>
           <Icon name="check" size={48} color={colors.onAccent} strokeWidth={3} />
         </View>
-        <Text style={type.h1}>Verstuurd</Text>
-        {draft && (
-          <Text style={[type.body, { color: colors.textSecondary, textAlign: 'center' }]}>
-            {formatAmount(draft.amount, 6)} {draft.symbol} naar{' '}
-            {draft.recipient.startsWith('@') ? draft.recipient : shortAddress(draft.recipient)}
-          </Text>
-        )}
+        <Text style={type.h1}>{result?.title ?? 'Gelukt'}</Text>
+        {result && <Text style={[type.body, { color: colors.textSecondary, textAlign: 'center' }]}>{result.subtitle}</Text>}
+        {result?.signature === 'DEMO' && <Text style={type.small}>Demo-modus: er is niets echt verstuurd.</Text>}
       </View>
       <View style={{ gap: space.md }}>
-        {draft?.signature && (
+        {real && (
           <Button
             label="Bekijk op Solscan"
             variant="secondary"
             icon="external"
-            onPress={() => Linking.openURL(`https://solscan.io/tx/${draft.signature}`)}
+            onPress={() => Linking.openURL(explorerTx(result!.signature))}
           />
         )}
         <Button label="Klaar" onPress={done} />

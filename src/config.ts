@@ -1,12 +1,26 @@
-// Publieke config. GEEN API-keys hier: Helius/Birdeye lopen via een Supabase Edge Function.
+// Publieke config. GEEN geheime API-keys hier: Helius/Birdeye lopen via Supabase Edge Functions.
 export const config = {
-  privyAppId: process.env.EXPO_PUBLIC_PRIVY_APP_ID ?? '',
-  privyClientId: process.env.EXPO_PUBLIC_PRIVY_CLIENT_ID ?? '',
-  supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
-  supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
-  /** Wallet-adres dat de swap-fee ontvangt (Jupiter referral / fee account). */
-  feeAccount: process.env.EXPO_PUBLIC_JUPITER_FEE_ACCOUNT ?? '',
+  privyAppId: process.env.EXPO_PUBLIC_PRIVY_APP_ID?.trim() ?? '',
+  privyClientId: process.env.EXPO_PUBLIC_PRIVY_CLIENT_ID?.trim() ?? '',
+  supabaseUrl: (process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? '').replace(/\/$/, ''),
+  supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? '',
+  /** Wallet-adres (owner) dat de swap-fee ontvangt. Leeg = geen fee. */
+  feeWallet: process.env.EXPO_PUBLIC_JUPITER_FEE_WALLET?.trim() ?? '',
   /** 50 bps = 0,5% platform-fee op swaps. */
-  platformFeeBps: 50,
-  cluster: (process.env.EXPO_PUBLIC_SOLANA_CLUSTER ?? 'devnet') as 'devnet' | 'mainnet-beta',
+  platformFeeBps: Number(process.env.EXPO_PUBLIC_PLATFORM_FEE_BPS?.trim() || 50),
+  cluster: ((process.env.EXPO_PUBLIC_SOLANA_CLUSTER?.trim() || 'devnet') as 'devnet' | 'mainnet-beta'),
+  /** Jupiter: zonder key de gratis lite-api; met key api.jup.ag. (Jupiter-key is niet geheim-kritisch maar liever via proxy.) */
+  jupiterBaseUrl: process.env.EXPO_PUBLIC_JUPITER_BASE_URL?.trim() || 'https://lite-api.jup.ag/swap/v1',
 };
+
+/** Echte login als er een Privy App ID is, anders demo-login. */
+export const hasPrivy = config.privyAppId.length > 0;
+/** Echte data als Supabase is ingesteld, anders mockdata. */
+export const hasBackend = config.supabaseUrl.length > 0 && config.supabaseAnonKey.length > 0;
+/** Demo-modus: geen echte transacties mogelijk. */
+export const isDemo = !hasPrivy || !hasBackend;
+
+export const explorerTx = (sig: string) =>
+  `https://solscan.io/tx/${sig}${config.cluster === 'devnet' ? '?cluster=devnet' : ''}`;
+export const explorerAccount = (addr: string) =>
+  `https://solscan.io/account/${addr}${config.cluster === 'devnet' ? '?cluster=devnet' : ''}`;

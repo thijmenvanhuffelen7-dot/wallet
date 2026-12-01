@@ -1,12 +1,15 @@
-// Scherm 10 – Activiteit. Fase 1: Helius parsed transaction history.
+// Scherm 10 – Activiteit: Helius Enhanced Transactions via Supabase.
 import * as Linking from 'expo-linking';
-import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
+import { useActivity } from '../../src/api/hooks';
+import { QueryState } from '../../src/components/ui';
+import { explorerTx } from '../../src/config';
 import { Icon, type IconName } from '../../src/components/Icon';
 import { EmptyState } from '../../src/components/TokenRow';
-import { activity, type Activity } from '../../src/mock';
+import type { Activity } from '../../src/types';
 import { colors, space, type } from '../../src/theme';
 
-const ICONS: Record<Activity['kind'], IconName> = { sent: 'arrow-up', received: 'arrow-down', swap: 'swap' };
+const ICONS: Record<Activity['kind'], IconName> = { sent: 'arrow-up', received: 'arrow-down', swap: 'swap', other: 'external' };
 
 function dayLabel(iso: string): string {
   const d = new Date(iso);
@@ -19,6 +22,8 @@ function dayLabel(iso: string): string {
 }
 
 export default function ActivityScreen() {
+  const query = useActivity();
+  const activity = query.data ?? [];
   const sections = Object.values(
     activity.reduce<Record<string, { title: string; data: Activity[] }>>((acc, a) => {
       const key = dayLabel(a.date);
@@ -32,22 +37,32 @@ export default function ActivityScreen() {
       sections={sections}
       keyExtractor={(a) => a.id}
       contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 120 }}
-      ListEmptyComponent={<EmptyState text="Nog geen transacties." />}
+      refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.accent} />}
+      ListEmptyComponent={
+        query.isLoading || query.error ? (
+          <QueryState loading={query.isLoading} error={query.error} onRetry={() => query.refetch()} />
+        ) : (
+          <EmptyState text="Nog geen transacties." />
+        )
+      }
       stickySectionHeadersEnabled={false}
       renderSectionHeader={({ section }) => <Text style={[type.label, styles.section]}>{section.title}</Text>}
       renderItem={({ item }) => (
         <Pressable
           style={styles.row}
-          onPress={() => Linking.openURL(`https://solscan.io/tx/${item.signature}`)}
+          onPress={() => Linking.openURL(explorerTx(item.signature))}
         >
           <View style={styles.icon}>
             <Icon name={ICONS[item.kind]} size={20} color={colors.text} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={type.list}>{item.title}</Text>
-            <Text style={type.small}>{item.subtitle}</Text>
+            <Text style={type.small} numberOfLines={1}>
+              {item.failed ? 'Mislukt · ' : ''}
+              {item.subtitle}
+            </Text>
           </View>
-          <Text style={[type.body, { color: item.positive ? colors.gain : colors.text }]}>{item.amount}</Text>
+          <Text style={[type.body, { color: item.positive ? colors.gain : colors.text, maxWidth: '45%' }]} numberOfLines={1}>{item.amount}</Text>
         </Pressable>
       )}
     />

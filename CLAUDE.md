@@ -1,67 +1,85 @@
 # Orbit – Solana-wallet (Expo)
 
-Lees ook `AGENTS.md` (Expo-regels: gebruik `npx expo install`, check de versioned docs voor SDK 58).
+Lees ook `AGENTS.md` (Expo-regels: gebruik `npx expo install`, check de versioned docs voor SDK 58)
+en `SETUP.md` (hoe je alle accounts koppelt).
 
 ## Wat dit is
 Self-custody Solana-wallet voor iOS en Android. Werknaam **Orbit**. Login met Google/Apple/e-mail
-via **Privy** (embedded Solana-wallet), data via **Helius**, prijzen via **Birdeye/DexScreener**,
-swaps via **Jupiter** met eigen platform-fee, backend **Supabase**.
+via **Privy** (embedded Solana-wallet), data via **Helius**, prijzen via **Birdeye** (fallback DexScreener),
+swaps via **Jupiter** met eigen platform-fee, backend **Supabase** (Edge Functions + Postgres).
 
 ## Status
-Starter met alle 14 schermen op **mockdata** (`src/mock.ts`) en **nep-login** (`src/auth.tsx`).
-Volgende stap: de fase-1-prompts uit het bouwplan (Privy → Helius-proxy → versturen → swaps).
+Fase 1, 2 en het grootste deel van 3 zijn gebouwd. Zonder keys in `.env` draait alles in **demo-modus**
+(mockdata uit `src/mock.ts`, demo-login). Met keys is het echt.
+- `hasPrivy` (src/config.ts): echte login + ondertekenen, anders demo-login
+- `hasBackend`: echte data via Supabase, anders mockdata
+- `isDemo` = één van beide ontbreekt → transacties worden niet echt verstuurd
 
 ## Structuur
 ```
-app/                    Expo Router routes (elk bestand = scherm)
-  index.tsx             1  Welkom
-  login.tsx             2  E-mailcode
-  (main)/_layout.tsx       avatar + pills Home/Trade/Activiteit, zoekbalk + +-knop (→ Swap)
-  (main)/home.tsx       3  Home
-  token/[symbol].tsx    4  Tokendetail (formSheet)
-  send.tsx              5  Versturen
-  confirm.tsx           6  Bevestigen
-  success.tsx           7  Gelukt
-  receive.tsx           8  Ontvangen
-  swap.tsx              9  Swap (modal)
-  (main)/activity.tsx  10  Activiteit
-  (main)/trade.tsx     11  Ontdekken
-  nfts.tsx             12  NFT's
-  nft/[id].tsx         13  NFT-detail
-  settings.tsx         14  Instellingen
-  search.tsx               Zoeken (onderbalk)
+index.ts                 entry: polyfills (Buffer, Privy-crypto) → expo-router
+metro.config.js          `jose` → browser-build (nodig voor Privy)
+app/                     Expo Router routes
+  index.tsx              1  Welkom (Google/Apple/e-mail)
+  login.tsx              2  E-mailcode
+  (main)/_layout.tsx        avatar + pills, zoekbalk + +-knop; wacht op wallet-aanmaak; registreert push
+  (main)/home.tsx        3  Home (saldo, tokens, spam verborgen, staking-kaart)
+  token/[mint].tsx       4  Tokendetail (formSheet, candles, marktdata)
+  send.tsx               5  Versturen (adres/@naam/contact/QR, ook NFT via ?nft=)
+  confirm.tsx            6  Bevestigen (bouwt tx, simuleert, ondertekent)
+  success.tsx            7  Gelukt (gedeeld door versturen/swap/stake)
+  receive.tsx            8  Ontvangen
+  swap.tsx               9  Swap (Jupiter quote → review-sheet met simulatie → versturen)
+  (main)/activity.tsx   10  Activiteit
+  (main)/trade.tsx      11  Ontdekken
+  nfts.tsx              12  NFT's
+  nft/[id].tsx          13  NFT-detail
+  settings.tsx          14  Instellingen
+  search.tsx, stake.tsx, username.tsx, contacts.tsx
 src/
-  theme.ts              ALLE kleuren, radii, fonts. Nooit losse hex-codes in schermen.
-  components/ui.tsx     Button (pill 56px), Card, Pill, Header, Row, TokenIcon, CircleButton
-  components/Icon.tsx   Eigen SVG-iconen
-  mock.ts               Mockdata + types (Token, Activity, Nft). Houd types stabiel bij vervangen.
-  auth.tsx              useAuth() – vervang implementatie door Privy, houd de interface
-  send.tsx              State voor Versturen → Bevestigen → Gelukt
-  config.ts             Publieke config uit EXPO_PUBLIC_* env (feeBps = 50 → 0,5%)
-  format.ts             Euro/NL-getalnotatie, adresvalidatie
+  auth.tsx / auth-privy.tsx   useAuth(): interface + demo- en Privy-implementatie
+  api/hooks.ts                react-query hooks; kiezen zelf tussen backend en mock
+  lib/backend.ts              callFn(name, body, {auth}) → Supabase Edge Function (+ Privy token)
+  lib/solana.ts               Connection via RPC-proxy, buildTransfer, sendSigned, confirm (polling)
+  lib/simulate.ts             simulateTransaction → balanswijzigingen, onbekende programma's, drain-check
+  lib/jupiter.ts              quote + swap-tx + fee-account-check
+  lib/tx.ts                   useSendTransaction(): biometrie → Privy sign → versturen
+  lib/push.ts                 Expo push token registreren
+  settings.tsx                valuta, biometrie, spam verbergen, saldo verbergen (SecureStore)
+  types.ts                    gedeelde types (zelfde vorm als backend-JSON)
+  theme.ts                    ALLE kleuren/fonts. Nooit losse hex-codes in schermen.
+supabase/
+  migrations/                 profiles, contacts, push_tokens (RLS aan, alleen service role)
+  functions/_shared/          http, helius, market (Birdeye/DexScreener), privy (JWT), db
+  functions/rpc               JSON-RPC proxy naar Helius (allowlist van methodes)
+  functions/portfolio|activity|nfts|market|profile|helius-webhook
 ```
 
-## Designregels (uit het bouwplan)
+## Designregels
 - Achtergrond `#000000`, kaarten `#121214` met rand `#1F1F24`, hoeken 26 px
 - Accent `#89CFF0` (actieve tab, primaire knop, +-knop, links), tekst erop `#0A0A0A`
 - Tekst `#FFFFFF`, secundair `#8F8F98`; winst `#5BD86A`, verlies `#FF5A4E`
-- Inter: saldo 62 extrabold, koppen 26 extrabold, lijsten 18
-- Knoppen: pills 56 px hoog, volledig rond
-- **Niet**: Phantom-logo's/teksten, gloed, sparkles, verlopen/gradients
-- Alle UI-tekst in het Nederlands, bedragen in `nl-NL` notatie (`formatEur`, `formatAmount`)
+- Inter: saldo 62 extrabold, koppen 26 extrabold, lijsten 18; knoppen = pills 56 px
+- **Niet**: Phantom-logo's/teksten, gloed, sparkles, gradients
+- UI-tekst Nederlands; bedragen via `formatEur` / `formatAmount` (volgt valuta-instelling)
 
 ## Beveiliging – harde regels
-- Nooit private keys of geheime API-keys in app-code of `EXPO_PUBLIC_*`. Helius/Birdeye-keys
-  staan als secret in een **Supabase Edge Function** die als proxy werkt.
-- Privy beheert de sleutels. Ondertekenen gaat altijd via de Privy embedded wallet.
-- Test eerst op **devnet** (`EXPO_PUBLIC_SOLANA_CLUSTER=devnet`), daarna mainnet met kleine bedragen.
-- Bevestigscherm toont altijd wat er uit de wallet gaat voordat er ondertekend wordt.
+- Nooit private keys of geheime API-keys in app-code of `EXPO_PUBLIC_*`. Helius/Birdeye/Privy-secret
+  staan als Supabase-secret (`supabase/.env`, niet in git).
+- Ondertekenen gaat altijd via Privy (`useAuth().signTransaction`), via `useSendTransaction()`.
+- Elke transactie wordt eerst gesimuleerd en het resultaat getoond vóór ondertekenen.
+- Edge Functions die gebruikersdata schrijven verifiëren het Privy access token (`x-privy-token`) en halen het
+  wallet-adres bij Privy op; vertrouw nooit een adres dat de app meestuurt.
+- Test op **devnet**; Jupiter (swap/stake) werkt alleen op mainnet.
 
 ## Commando's
 ```
-npm install && npm run setup   # .env aanmaken
-npx expo start                 # Expo Go / dev build
-npm run typecheck              # tsc --noEmit
+npm install && npm run setup     # .env aanmaken + check
+npx expo start --go              # demo in Expo Go
+npx expo start --dev-client      # met development build (Privy, camera, Face ID)
+npm run typecheck
+npm run build:dev                # EAS development build
+npm run deploy:supabase -- <ref> # database + functies + secrets live
 ```
-Let op: Privy en expo-camera-scannen vereisen een **development build** (`npx expo run:ios|android`
-of `eas build --profile development`); Expo Go is genoeg voor de mock-starter.
+`@solana/web3.js` moet op **1.x** blijven (Privy en spl-token verwachten 1.x). `.npmrc` heeft
+`legacy-peer-deps=true` vanwege Privy's peer-dependencies.

@@ -1,7 +1,7 @@
-// Scherm 1 – Welkom. Login is nu nep (src/auth.tsx); fase 1 vervangt dit door Privy.
+// Scherm 1 – Welkom. Login via Privy (of demo-login als er geen Privy App ID in .env staat).
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { useAuth } from '../src/auth';
@@ -18,16 +18,28 @@ function Logo() {
 }
 
 export default function Welcome() {
-  const { user, loginWithProvider } = useAuth();
+  const { user, ready, loginWithProvider } = useAuth();
   const [busy, setBusy] = useState<'google' | 'apple' | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
+  if (!ready) {
+    return (
+      <View style={[styles.root, { justifyContent: 'center' }]}>
+        <ActivityIndicator color={colors.accent} />
+      </View>
+    );
+  }
   if (user) return <Redirect href="/home" />;
 
   async function login(provider: 'google' | 'apple') {
     setBusy(provider);
+    setError(null);
     try {
       await loginWithProvider(provider);
       router.replace('/home');
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (!/cancel/i.test(msg)) setError('Inloggen mislukt: ' + msg);
     } finally {
       setBusy(null);
     }
@@ -43,6 +55,7 @@ export default function Welcome() {
         </Text>
       </View>
       <View style={{ gap: space.md }}>
+        {error && <Text style={[type.small, { color: colors.loss, textAlign: 'center' }]}>{error}</Text>}
         <Button label="Doorgaan met Google" variant="primary" loading={busy === 'google'} onPress={() => login('google')} />
         <Button label="Doorgaan met Apple" variant="secondary" loading={busy === 'apple'} onPress={() => login('apple')} />
         <Button label="Doorgaan met e-mail" variant="outline" onPress={() => router.push('/login')} />

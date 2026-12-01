@@ -1,21 +1,27 @@
-// Zoeken (onderbalk "Zoek in Orbit"). Fase 2: Birdeye token search.
+// Zoeken (onderbalk "Zoek in Orbit"): eigen tokens + Birdeye-zoekresultaten.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { usePortfolio, useTokenSearch, useTrending } from '../src/api/hooks';
 import { Icon } from '../src/components/Icon';
 import { EmptyState } from '../src/components/TokenRow';
 import { ChangeText, CircleButton, TokenIcon } from '../src/components/ui';
 import { formatEur } from '../src/format';
-import { tokens, trending } from '../src/mock';
+import type { MarketToken } from '../src/types';
 import { colors, fonts, radius, space, type } from '../src/theme';
-
-const ALL = [...tokens, ...trending.filter((t) => !tokens.some((o) => o.symbol === t.symbol))];
 
 export default function Search() {
   const [q, setQ] = useState('');
   const query = q.trim().toLowerCase();
-  const results = query ? ALL.filter((t) => t.symbol.toLowerCase().includes(query) || t.name.toLowerCase().includes(query)) : ALL;
+  const portfolio = usePortfolio();
+  const trending = useTrending();
+  const remote = useTokenSearch(q);
+
+  const own: MarketToken[] = (portfolio.data?.tokens ?? []).filter((t) => !t.spam);
+  const localMatches = query ? own.filter((t) => `${t.symbol} ${t.name} ${t.mint}`.toLowerCase().includes(query)) : own;
+  const extra = query ? (remote.data ?? []) : (trending.data ?? []);
+  const results = [...localMatches, ...extra.filter((r) => !localMatches.some((l) => l.mint === r.mint))];
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -31,20 +37,22 @@ export default function Search() {
             autoCapitalize="none"
             style={styles.text}
           />
+          {remote.isFetching && <ActivityIndicator color={colors.accent} size="small" />}
         </View>
         <CircleButton icon="close" onPress={() => router.back()} />
       </View>
       <FlatList
         data={results}
-        keyExtractor={(t) => t.symbol}
+        keyExtractor={(t) => t.mint}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: space.lg }}
-        ListEmptyComponent={<EmptyState text={`Niets gevonden voor "${q}"`} />}
+        ListHeaderComponent={!query ? <Text style={[type.label, { marginBottom: space.sm }]}>Jouw tokens en trending</Text> : undefined}
+        ListEmptyComponent={query.length >= 2 && !remote.isFetching ? <EmptyState text={`Niets gevonden voor "${q}"`} /> : undefined}
         renderItem={({ item }) => (
-          <Pressable style={styles.row} onPress={() => router.replace(`/token/${item.symbol}`)}>
-            <TokenIcon symbol={item.symbol} color={item.color} size={40} />
+          <Pressable style={styles.row} onPress={() => router.replace(`/token/${item.mint}`)}>
+            <TokenIcon symbol={item.symbol} color={item.color} logo={item.logo} size={40} />
             <View style={{ flex: 1 }}>
-              <Text style={type.list}>{item.name}</Text>
+              <Text style={type.list} numberOfLines={1}>{item.name}</Text>
               <Text style={type.small}>{item.symbol}</Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>

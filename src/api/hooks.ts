@@ -1,0 +1,166 @@
+// Data-hooks. Met Supabase in .env → echte data via Edge Functions; anders mockdata.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAddress, useAuth } from '../auth';
+import { hasBackend } from '../config';
+import { setUsdPerEur } from '../format';
+import { callFn } from '../lib/backend';
+import * as mock from '../mock';
+import type { Activity, Candle, Contact, MarketToken, Nft, Portfolio, Profile, Range } from '../types';
+
+const delay = <T,>(v: T, ms = 250) => new Promise<T>((r) => setTimeout(() => r(v), ms));
+
+export function usePortfolio() {
+  const address = useAddress();
+  return useQuery({
+    queryKey: ['portfolio', address],
+    enabled: !!address,
+    refetchInterval: 30_000,
+    queryFn: async (): Promise<Portfolio> => {
+      const p = hasBackend ? await callFn<Portfolio>('portfolio', { address }) : await delay(mock.mockPortfolio());
+      setUsdPerEur(p.usdPerEur);
+      return p;
+    },
+  });
+}
+
+export function useActivity() {
+  const address = useAddress();
+  return useQuery({
+    queryKey: ['activity', address],
+    enabled: !!address,
+    queryFn: async (): Promise<Activity[]> =>
+      hasBackend ? (await callFn<{ items: Activity[] }>('activity', { address })).items : delay(mock.activity),
+  });
+}
+
+export function useNfts() {
+  const address = useAddress();
+  return useQuery({
+    queryKey: ['nfts', address],
+    enabled: !!address,
+    queryFn: async (): Promise<Nft[]> =>
+      hasBackend ? (await callFn<{ items: Nft[] }>('nfts', { address })).items : delay(mock.nfts),
+  });
+}
+
+export function useMarketToken(mint: string | undefined) {
+  return useQuery({
+    queryKey: ['market', 'token', mint],
+    enabled: !!mint,
+    staleTime: 30_000,
+    queryFn: async (): Promise<MarketToken | null> =>
+      hasBackend ? callFn<MarketToken | null>('market', { action: 'overview', mint }) : delay(mock.mockMarketToken(mint!) ?? null),
+  });
+}
+
+export function useCandles(mint: string | undefined, range: Range, fallbackPrice?: number) {
+  return useQuery({
+    queryKey: ['market', 'candles', mint, range],
+    enabled: !!mint,
+    staleTime: range === 'LIVE' ? 10_000 : 60_000,
+    refetchInterval: range === 'LIVE' ? 15_000 : false,
+    queryFn: async (): Promise<Candle[]> =>
+      hasBackend
+        ? (await callFn<{ items: Candle[] }>('market', { action: 'candles', mint, range })).items
+        : delay(mock.mockCandles(mint!, range, fallbackPrice ?? 1)),
+  });
+}
+
+export function useTrending() {
+  return useQuery({
+    queryKey: ['market', 'trending'],
+    staleTime: 60_000,
+    queryFn: async (): Promise<MarketToken[]> =>
+      hasBackend ? (await callFn<{ items: MarketToken[] }>('market', { action: 'trending' })).items : delay(mock.trending),
+  });
+}
+
+export function useTokenSearch(query: string) {
+  const q = query.trim();
+  return useQuery({
+    queryKey: ['market', 'search', q],
+    enabled: q.length >= 2,
+    staleTime: 60_000,
+    queryFn: async (): Promise<MarketToken[]> => {
+      if (hasBackend) return (await callFn<{ items: MarketToken[] }>('market', { action: 'search', query: q })).items;
+      const all = [...mock.tokens.map((t) => mock.mockMarketToken(t.mint)!), ...mock.trending];
+      const l = q.toLowerCase();
+      return delay(all.filter((t) => t.symbol.toLowerCase().includes(l) || t.name.toLowerCase().includes(l)));
+    },
+  });
+}
+
+// ---------- Profiel / usernames / adresboek (fase 3, Supabase) ----------
+
+export function useProfile() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['profile', user?.id, user?.address],
+    enabled: !!user?.address,
+    queryFn: async (): Promise<Profile> =>
+      hasBackend
+        ? callFn<Profile>('profile', { action: 'me' }, { auth: true })
+        : delay({ address: user!.address!, username: mock.WALLET.username.slice(1) }),
+  });
+}
+
+export function useSetUsername() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (username: string) => {
+      if (!hasBackend) return delay({ ok: true });
+      return callFn<{ ok: true }>('profile', { action: 'setUsername', username }, { auth: true });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['profile'] }),
+  });
+}
+
+/** @naam → wallet-adres */
+export async function resolveUsername(name: string): Promise<string | null> {
+  const username = name.replace(/^@/, '').toLowerCase();
+  if (!hasBackend) {
+    const demo: Record<string, string> = { lisa: mock.contacts[0].address, demo: mock.WALLET.address };
+    return delay(demo[username] ?? null);
+  }
+  const res = await callFn<{ address: string | null }>('profile', { action: 'resolve', username });
+  return res.address;
+}
+
+export function useContacts() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['contacts', user?.id],
+    enabled: !!user,
+    queryFn: async (): Promise<Contact[]> =>
+      hasBackend ? (await callFn<{ items: Contact[] }>('profile', { action: 'contacts' }, { auth: true })).items : delay(mock.contacts),
+  });
+}
+
+export function useSaveContact() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (c: { name: string; address: string }) => {
+      if (!hasBackend) {
+        mock.contacts.push({ id: String(Date.now()), ...c });
+        return delay({ ok: true });
+      }
+      return callFn('profile', { action: 'addContact', ...c }, { auth: true });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['contacts'] }),
+  });
+}
+
+export function useDeleteContact() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      if (!hasBackend) {
+        const i = mock.contacts.findIndex((c) => c.id === id);
+        if (i >= 0) mock.contacts.splice(i, 1);
+        return delay({ ok: true });
+      }
+      return callFn('profile', { action: 'deleteContact', id }, { auth: true });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['contacts'] }),
+  });
+}

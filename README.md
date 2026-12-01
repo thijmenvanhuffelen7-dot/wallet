@@ -1,12 +1,12 @@
 # Orbit
 
-Self-custody Solana-wallet voor iPhone en Android (Expo / React Native).
+Self-custody Solana-wallet voor iPhone en Android (Expo / React Native, Privy, Helius, Jupiter, Supabase).
 
 ```bash
 npm install
-npm run setup      # maakt .env aan
-npx expo start     # scan de QR met Expo Go
+npm run setup
+npx expo start --go    # demo-modus in Expo Go, zonder accounts
 ```
 
-Inloggen werkt nu met nepdata: elke knop of elke 6-cijferige code logt je in.
-Zie `CLAUDE.md` voor structuur, designregels en de volgende stappen.
+Live zetten met je eigen accounts: zie **[SETUP.md](SETUP.md)**.
+Structuur en regels voor ontwikkelen: zie **[CLAUDE.md](CLAUDE.md)**.

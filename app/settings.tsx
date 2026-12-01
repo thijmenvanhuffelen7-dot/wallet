@@ -1,13 +1,16 @@
-// Scherm 14 – Instellingen. Fase 3: @username via Supabase, biometrie, sleutel exporteren via Privy.
+// Scherm 14 – Instellingen: profiel + @username, valuta, adresboek, beveiliging, uitloggen.
+import * as Linking from 'expo-linking';
+import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useProfile } from '../src/api/hooks';
 import { useAuth } from '../src/auth';
 import { Icon } from '../src/components/Icon';
 import { Button, Card, Header } from '../src/components/ui';
+import { config, explorerAccount, isDemo } from '../src/config';
 import { shortAddress } from '../src/format';
-import { WALLET } from '../src/mock';
+import { useSettings } from '../src/settings';
 import { colors, fonts, space, type } from '../src/theme';
 
 function Item({ label, value, onPress, right }: { label: string; value?: string; onPress?: () => void; right?: React.ReactNode }) {
@@ -22,8 +25,22 @@ function Item({ label, value, onPress, right }: { label: string; value?: string;
 
 export default function Settings() {
   const { user, logout } = useAuth();
-  const [biometrics, setBiometrics] = useState(false);
-  const [hideSpam, setHideSpam] = useState(true);
+  const profile = useProfile();
+  const { settings, update } = useSettings();
+  const username = profile.data?.username;
+
+  async function toggleBiometrics(on: boolean) {
+    if (on && Platform.OS !== 'web') {
+      const enrolled = (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync());
+      if (!enrolled) {
+        Alert.alert('Niet beschikbaar', 'Stel eerst Face ID of een vingerafdruk in op je telefoon.');
+        return;
+      }
+      const res = await LocalAuthentication.authenticateAsync({ promptMessage: 'Biometrie inschakelen' });
+      if (!res.success) return;
+    }
+    update({ biometrics: on });
+  }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -31,37 +48,57 @@ export default function Settings() {
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 48, gap: space.md }}>
         <View style={styles.profile}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{WALLET.username.slice(1, 2).toUpperCase()}</Text>
+            <Text style={styles.avatarText}>{(username ?? user?.email ?? 'O').slice(0, 1).toUpperCase()}</Text>
           </View>
-          <Text style={type.h1}>{WALLET.username}</Text>
-          <Text style={type.small}>{user?.email ?? shortAddress(user?.address ?? WALLET.address)}</Text>
+          <Text style={type.h1}>{username ? `@${username}` : 'Geen username'}</Text>
+          <Text style={type.small}>{user?.email ?? (user?.address ? shortAddress(user.address) : '')}</Text>
         </View>
 
         <Text style={type.label}>Algemeen</Text>
         <Card style={styles.group}>
-          <Item label="Username" value={WALLET.username} onPress={() => {}} />
-          <Item label="Valuta" value="EUR" onPress={() => {}} />
-          <Item label="Adresboek" onPress={() => {}} />
-          <Item label="Spam verbergen" right={<Switch value={hideSpam} onValueChange={setHideSpam} trackColor={{ true: colors.accent }} />} />
+          <Item label="Username" value={username ? `@${username}` : 'Kiezen'} onPress={() => router.push('/username')} />
+          <Item
+            label="Valuta"
+            value={settings.currency}
+            onPress={() => update({ currency: settings.currency === 'EUR' ? 'USD' : 'EUR' })}
+          />
+          <Item label="Adresboek" onPress={() => router.push('/contacts')} />
+          <Item
+            label="Spam verbergen"
+            right={<Switch value={settings.hideSpam} onValueChange={(v) => update({ hideSpam: v })} trackColor={{ true: colors.accent }} />}
+          />
         </Card>
 
         <Text style={type.label}>Beveiliging</Text>
         <Card style={styles.group}>
-          <Item label="Face ID / vingerafdruk" right={<Switch value={biometrics} onValueChange={setBiometrics} trackColor={{ true: colors.accent }} />} />
+          <Item
+            label="Face ID / vingerafdruk bij transacties"
+            right={<Switch value={settings.biometrics} onValueChange={toggleBiometrics} trackColor={{ true: colors.accent }} />}
+          />
           <Item
             label="Privésleutel exporteren"
             onPress={() =>
-              Alert.alert('Privésleutel exporteren', 'Komt in fase 3 via Privy. Deel je sleutel nooit met iemand.')
+              Alert.alert(
+                'Privésleutel exporteren',
+                'De Privy Expo-SDK ondersteunt nog geen sleutel-export in de app. Je sleutel is veilig opgeslagen bij Privy en altijd herstelbaar door in te loggen met hetzelfde account. Deel je sleutel nooit met iemand.',
+              )
             }
           />
+          {user?.address && <Item label="Bekijk wallet op Solscan" onPress={() => Linking.openURL(explorerAccount(user.address!))} />}
+        </Card>
+
+        <Text style={type.label}>Over</Text>
+        <Card style={styles.group}>
+          <Item label="Netwerk" value={config.cluster === 'devnet' ? 'Devnet' : 'Mainnet'} />
+          <Item label="Modus" value={isDemo ? 'Demo' : 'Live'} />
         </Card>
 
         <Button
           label="Uitloggen"
           variant="outline"
           style={{ marginTop: space.lg }}
-          onPress={() => {
-            logout();
+          onPress={async () => {
+            await logout();
             router.dismissAll();
             router.replace('/');
           }}

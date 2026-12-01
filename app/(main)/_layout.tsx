@@ -1,13 +1,15 @@
 // Hoofdschermen: avatar + pills (Home, Trade, Activiteit) bovenin,
 // zwevende zoekbalk "Zoek in Orbit" + ronde +-knop (opent Swap) onderin.
 import { Redirect, router, Slot, usePathname } from 'expo-router';
-import { useAuth } from '../../src/auth';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useProfile } from '../../src/api/hooks';
+import { useAuth } from '../../src/auth';
 import { Icon } from '../../src/components/Icon';
-import { CircleButton, Pill } from '../../src/components/ui';
-import { WALLET } from '../../src/mock';
-import { colors, fonts, radius, space } from '../../src/theme';
+import { Button, CircleButton, Pill } from '../../src/components/ui';
+import { registerForPush } from '../../src/lib/push';
+import { colors, fonts, radius, space, type } from '../../src/theme';
 
 const TABS = [
   { href: '/home', label: 'Home' },
@@ -18,15 +20,43 @@ const TABS = [
 export default function MainLayout() {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
-  const { user } = useAuth();
+  const { user, ready, walletStatus, walletError, retryWallet, logout } = useAuth();
+  const profile = useProfile();
 
+  useEffect(() => {
+    if (user?.address) registerForPush(user.address).catch(() => {});
+  }, [user?.address]);
+
+  if (!ready) return <Centered><ActivityIndicator color={colors.accent} /></Centered>;
   if (!user) return <Redirect href="/" />;
+
+  if (walletStatus !== 'ready' || !user.address) {
+    return (
+      <Centered>
+        {walletStatus === 'error' ? (
+          <View style={{ gap: space.lg, alignItems: 'center', padding: space.xl }}>
+            <Text style={type.h1}>Wallet aanmaken mislukt</Text>
+            <Text style={[type.small, { textAlign: 'center' }]}>{walletError ?? 'Onbekende fout'}</Text>
+            <Button label="Opnieuw proberen" onPress={retryWallet} style={{ alignSelf: 'stretch' }} />
+            <Button label="Uitloggen" variant="outline" onPress={logout} style={{ alignSelf: 'stretch' }} />
+          </View>
+        ) : (
+          <View style={{ gap: space.lg, alignItems: 'center' }}>
+            <ActivityIndicator color={colors.accent} />
+            <Text style={type.body}>Je wallet wordt aangemaakt…</Text>
+          </View>
+        )}
+      </Centered>
+    );
+  }
+
+  const initial = (profile.data?.username ?? user.email ?? 'O').slice(0, 1).toUpperCase();
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
       <View style={styles.top}>
         <Pressable onPress={() => router.push('/settings')} style={styles.avatar} hitSlop={6}>
-          <Text style={styles.avatarText}>{WALLET.username.slice(1, 2).toUpperCase()}</Text>
+          <Text style={styles.avatarText}>{initial}</Text>
         </Pressable>
         <View style={styles.tabs}>
           {TABS.map((t) => (
@@ -48,6 +78,10 @@ export default function MainLayout() {
       </View>
     </View>
   );
+}
+
+function Centered({ children }: { children: React.ReactNode }) {
+  return <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>{children}</View>;
 }
 
 const styles = StyleSheet.create({

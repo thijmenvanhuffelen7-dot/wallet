@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
+import { useState as useStateRN } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -79,8 +81,18 @@ export function Pill({
   );
 }
 
-/** Rond letter-icoon voor tokens. Echte logo's komen in fase 1 uit de Helius DAS API. */
-export function TokenIcon({ symbol, color, size = 44 }: { symbol: string; color: string; size?: number }) {
+/** Rond token-icoon: logo als dat er is, anders de eerste letter op een kleur. */
+export function TokenIcon({ symbol, color, size = 44, logo }: { symbol: string; color: string; size?: number; logo?: string | null }) {
+  const [failed, setFailed] = useStateRN(false);
+  if (logo && !failed) {
+    return (
+      <Image
+        source={{ uri: logo }}
+        onError={() => setFailed(true)}
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.pill }}
+      />
+    );
+  }
   return (
     <View
       style={{
@@ -93,8 +105,39 @@ export function TokenIcon({ symbol, color, size = 44 }: { symbol: string; color:
       }}
     >
       <Text style={{ fontFamily: fonts.extrabold, fontSize: size * 0.38, color: colors.onAccent }}>
-        {symbol.slice(0, 1)}
+        {(symbol || '?').slice(0, 1).toUpperCase()}
       </Text>
+    </View>
+  );
+}
+
+/** Laad-, fout- en lege status voor lijsten. */
+export function QueryState({ loading, error, onRetry }: { loading?: boolean; error?: unknown; onRetry?: () => void }) {
+  if (loading) {
+    return (
+      <View style={{ padding: space.xxl, alignItems: 'center' }}>
+        <ActivityIndicator color={colors.accent} />
+      </View>
+    );
+  }
+  if (error) {
+    return (
+      <View style={{ padding: space.xl, alignItems: 'center', gap: space.md }}>
+        <Text style={[type.small, { textAlign: 'center' }]}>
+          {error instanceof Error ? error.message : 'Er ging iets mis.'}
+        </Text>
+        {onRetry && <Pill label="Opnieuw" small onPress={onRetry} />}
+      </View>
+    );
+  }
+  return null;
+}
+
+/** Banner die laat zien dat de app op mockdata draait. */
+export function DemoBanner() {
+  return (
+    <View style={{ marginHorizontal: space.lg, marginBottom: space.sm, padding: space.md, borderRadius: 16, borderWidth: 1, borderColor: colors.border }}>
+      <Text style={[type.small, { fontSize: 12 }]}>Demo-modus: voorbeelddata. Vul .env in voor je echte wallet.</Text>
     </View>
   );
 }

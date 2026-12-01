@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { formatAmount, formatEur } from '../format';
-import type { Token } from '../mock';
+import type { Token } from '../types';
 import { colors, space, type } from '../theme';
 import { ChangeText, TokenIcon } from './ui';
 
@@ -17,9 +17,9 @@ export function TokenRow({ token, onPress }: { token: Token; onPress?: () => voi
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <TokenIcon symbol={token.symbol} color={token.color} />
+      <TokenIcon symbol={token.symbol} color={token.color} logo={token.logo} />
       <View style={{ flex: 1 }}>
-        <Text style={type.list}>{token.name}</Text>
+        <Text style={type.list} numberOfLines={1}>{token.name}</Text>
         <Text style={type.small}>
           {formatAmount(token.balance)} {token.symbol}
         </Text>

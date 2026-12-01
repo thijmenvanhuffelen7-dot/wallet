@@ -1,89 +1,220 @@
-// Scherm 9 – Swap. Fase 1: quote via Jupiter API (debounced), platform-fee naar config.feeAccount.
+// Scherm 9 – Swap via Jupiter: debounced quote, route, slippage, Orbit-fee, simulatie, ondertekenen met Privy.
+import type { VersionedTransaction } from '@solana/web3.js';
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useMarketToken, usePortfolio, useTokenSearch } from '../src/api/hooks';
+import { useAddress } from '../src/auth';
 import { Icon } from '../src/components/Icon';
+import { SimulationCard, Warning } from '../src/components/SimulationCard';
 import { Button, Card, CircleButton, Divider, Header, Pill, Row, TokenIcon } from '../src/components/ui';
-import { config } from '../src/config';
-import { formatAmount, formatEur, parseAmount } from '../src/format';
-import { tokens, trending, type Token } from '../src/mock';
+import { config, isDemo } from '../src/config';
+import { formatAmount, formatEur, normalizeAmount, parseAmount } from '../src/format';
+import { buildSwapTransaction, getQuote, routeLabel, type QuoteResult } from '../src/lib/jupiter';
+import { simulate, type SimulationResult } from '../src/lib/simulate';
+import { fromRawAmount, getMintDecimals, SOL_MINT, toRawAmount } from '../src/lib/solana';
+import { useSendTransaction } from '../src/lib/tx';
+import { useSendDraft } from '../src/send';
+import { useSettings } from '../src/settings';
 import { colors, fonts, radius, space, type } from '../src/theme';
 
-type SwapToken = Pick<Token, 'symbol' | 'name' | 'priceEur' | 'color'> & { balance: number };
+type SwapToken = {
+  mint: string;
+  symbol: string;
+  name: string;
+  decimals?: number | null;
+  balance: number;
+  priceEur: number;
+  color: string;
+  logo?: string | null;
+};
 
-const ALL: SwapToken[] = [
-  ...tokens,
-  ...trending.filter((t) => !tokens.some((o) => o.symbol === t.symbol)).map((t) => ({ ...t, balance: 0 })),
+const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+const POPULAR: SwapToken[] = [
+  { mint: SOL_MINT, symbol: 'SOL', name: 'Solana', decimals: 9, balance: 0, priceEur: 0, color: '#9B8CFF' },
+  { mint: USDC, symbol: 'USDC', name: 'USD Coin', decimals: 6, balance: 0, priceEur: 0, color: '#3E7BFA' },
+  { mint: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', symbol: 'USDT', name: 'Tether', decimals: 6, balance: 0, priceEur: 0, color: '#26A17B' },
+  { mint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', symbol: 'JUP', name: 'Jupiter', decimals: 6, balance: 0, priceEur: 0, color: '#5BD86A' },
+  { mint: 'jupSoLaHXQiZZTSfEWMTRRgpnyFm8f6sZdosWBjx93v', symbol: 'JupSOL', name: 'Jupiter Staked SOL', decimals: 9, balance: 0, priceEur: 0, color: '#7FE0A7' },
 ];
 const SLIPPAGES = [0.5, 1, 3];
 
-type Quote = { out: number; rate: number; fee: number; route: string; impact: number };
-
-/** MOCK. Vervang door GET https://lite-api.jup.ag/swap/v1/quote (check Jupiter-docs voor actuele URL). */
-function mockQuote(from: SwapToken, to: SwapToken, amount: number): Quote {
-  const gross = (amount * from.priceEur) / to.priceEur;
-  const fee = gross * (config.platformFeeBps / 10_000);
-  return {
-    out: gross - fee,
-    rate: from.priceEur / to.priceEur,
-    fee,
-    route: from.symbol === 'SOL' || to.symbol === 'SOL' ? 'Orca' : 'Raydium → Orca',
-    impact: Math.min(5, amount * from.priceEur * 0.00002),
-  };
-}
+type Quote = { outAmount: number; rate: number; feeAmount: number; route: string; impactPct: number; minOut: number };
 
 export default function Swap() {
-  const params = useLocalSearchParams<{ from?: string; to?: string }>();
-  const [fromSym, setFromSym] = useState(params.from ?? (params.to === 'SOL' ? 'USDC' : 'SOL'));
-  const [toSym, setToSym] = useState(params.to ?? (fromSym === 'USDC' ? 'SOL' : 'USDC'));
+  const params = useLocalSearchParams<{ from?: string; to?: string; title?: string }>();
+  const owner = useAddress();
+  const qc = useQueryClient();
+  const sendTx = useSendTransaction();
+  const { setResult } = useSendDraft();
+  const { settings } = useSettings();
+  const portfolio = usePortfolio();
+
+  const owned: SwapToken[] = useMemo(
+    () => (portfolio.data?.tokens ?? []).filter((t) => !(settings.hideSpam && t.spam)),
+    [portfolio.data, settings.hideSpam],
+  );
+  const [extra, setExtra] = useState<SwapToken[]>([]);
+  const all = useMemo(() => {
+    const map = new Map<string, SwapToken>();
+    [...POPULAR, ...extra, ...owned].forEach((t) => map.set(t.mint, { ...map.get(t.mint), ...t }));
+    return Array.from(map.values());
+  }, [owned, extra]);
+
+  const [fromMint, setFromMint] = useState(params.from ?? (params.to === SOL_MINT ? USDC : SOL_MINT));
+  const [toMint, setToMint] = useState(params.to ?? (fromMint === USDC ? SOL_MINT : USDC));
   const [amountText, setAmountText] = useState('');
   const [slippage, setSlippage] = useState(0.5);
   const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoteRaw, setQuoteRaw] = useState<QuoteResult | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [picker, setPicker] = useState<'from' | 'to' | null>(null);
+  const [review, setReview] = useState<{ tx: VersionedTransaction | null; sim: SimulationResult | null; loading: boolean; error: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const from = ALL.find((t) => t.symbol === fromSym) ?? ALL[0];
-  const to = ALL.find((t) => t.symbol === toSym) ?? ALL[1];
+  // Prijs/naam ophalen voor tokens die niet in de wallet zitten (bv. via ?to=)
+  const needsInfo = (mint: string) => !all.some((t) => t.mint === mint && t.priceEur > 0);
+  const fromInfo = useMarketToken(needsInfo(fromMint) ? fromMint : undefined);
+  const toInfo = useMarketToken(needsInfo(toMint) ? toMint : undefined);
+  useEffect(() => {
+    const add = [fromInfo.data, toInfo.data].filter(Boolean).map((m) => ({ ...m!, balance: all.find((t) => t.mint === m!.mint)?.balance ?? 0 }));
+    if (add.length) setExtra((prev) => [...prev.filter((p) => !add.some((a) => a.mint === p.mint)), ...add]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromInfo.data, toInfo.data]);
+
+  const placeholder = (mint: string): SwapToken => ({ mint, symbol: '…', name: '', balance: 0, priceEur: 0, color: colors.pill });
+  const from = all.find((t) => t.mint === fromMint) ?? placeholder(fromMint);
+  const to = all.find((t) => t.mint === toMint) ?? placeholder(toMint);
   const amount = parseAmount(amountText);
   const tooMuch = amount > from.balance;
+  const devnetBlocked = !isDemo && config.cluster === 'devnet';
 
-  // Debounced quote bij elke bedragwijziging.
+  // Debounced quote bij elke wijziging.
   useEffect(() => {
-    if (amount <= 0) {
+    setQuoteError(null);
+    if (amount <= 0 || fromMint === toMint || devnetBlocked) {
       setQuote(null);
+      setQuoteRaw(null);
       return;
     }
     setLoading(true);
-    const id = setTimeout(() => {
-      setQuote(mockQuote(from, to, amount));
-      setLoading(false);
-    }, 400);
-    return () => clearTimeout(id);
-  }, [amount, from, to]);
-
-  const minReceived = useMemo(() => (quote ? quote.out * (1 - slippage / 100) : 0), [quote, slippage]);
+    const controller = new AbortController();
+    const id = setTimeout(async () => {
+      try {
+        if (isDemo) {
+          const gross = (amount * from.priceEur) / (to.priceEur || 1);
+          const fee = gross * (config.platformFeeBps / 10_000);
+          setQuote({
+            outAmount: gross - fee,
+            rate: from.priceEur / (to.priceEur || 1),
+            feeAmount: fee,
+            route: 'Orca',
+            impactPct: 0.05,
+            minOut: (gross - fee) * (1 - slippage / 100),
+          });
+          return;
+        }
+        const inDecimals = from.decimals ?? (await getMintDecimals(fromMint));
+        const outDecimals = to.decimals ?? (await getMintDecimals(toMint));
+        const res = await getQuote({
+          inputMint: fromMint,
+          outputMint: toMint,
+          amountRaw: toRawAmount(normalizeAmount(amountText), inDecimals),
+          slippageBps: Math.round(slippage * 100),
+          signal: controller.signal,
+        });
+        const out = fromRawAmount(res.quote.outAmount, outDecimals);
+        setQuoteRaw(res);
+        setQuote({
+          outAmount: out,
+          rate: out / amount,
+          feeAmount: res.quote.platformFee ? fromRawAmount(res.quote.platformFee.amount, outDecimals) : 0,
+          route: routeLabel(res.quote),
+          impactPct: Number(res.quote.priceImpactPct) * 100,
+          minOut: fromRawAmount(res.quote.otherAmountThreshold, outDecimals),
+        });
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        setQuote(null);
+        setQuoteError(e instanceof Error ? e.message : String(e));
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, 450);
+    return () => {
+      controller.abort();
+      clearTimeout(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [amountText, fromMint, toMint, slippage, from.priceEur, to.priceEur]);
 
   function flip() {
-    setFromSym(to.symbol);
-    setToSym(from.symbol);
+    setFromMint(toMint);
+    setToMint(fromMint);
   }
 
-  async function doSwap() {
-    setBusy(true);
-    // TODO fase 1: POST /swap bij Jupiter, VersionedTransaction ondertekenen met Privy, versturen via Helius.
-    await new Promise((r) => setTimeout(r, 1200));
-    setBusy(false);
-    router.back();
+  async function startReview() {
+    if (isDemo) {
+      setReview({ tx: null, sim: null, loading: false, error: null });
+      return;
+    }
+    if (!quoteRaw || !owner) return;
+    setReview({ tx: null, sim: null, loading: true, error: null });
+    try {
+      const tx = await buildSwapTransaction(quoteRaw, owner);
+      const sim = await simulate(tx, owner);
+      setReview({ tx, sim, loading: false, error: null });
+    } catch (e) {
+      setReview({ tx: null, sim: null, loading: false, error: e instanceof Error ? e.message : String(e) });
+    }
   }
+
+  async function confirmSwap() {
+    if (!review) return;
+    setBusy(true);
+    try {
+      const signature = await sendTx(review.tx!);
+      setResult({
+        title: params.title === 'stake' ? 'Gestaakt' : 'Geswapt',
+        subtitle: `${formatAmount(amount, 6)} ${from.symbol} → ${formatAmount(quote?.outAmount ?? 0, 6)} ${to.symbol}`,
+        signature,
+      });
+      qc.invalidateQueries({ queryKey: ['portfolio'] });
+      qc.invalidateQueries({ queryKey: ['activity'] });
+      setReview(null);
+      router.replace('/success');
+    } catch (e) {
+      setReview((r) => (r ? { ...r, error: e instanceof Error ? e.message : String(e) } : r));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const title = params.title === 'stake' ? 'SOL staken' : 'Swap';
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Header title="Swap" close />
+      <Header title={title} close />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <Card>
+          {devnetBlocked && (
+            <Warning text="Swappen via Jupiter werkt alleen op mainnet. Zet EXPO_PUBLIC_SOLANA_CLUSTER=mainnet-beta als je klaar bent met testen op devnet." />
+          )}
+          <Card style={{ marginTop: devnetBlocked ? space.md : 0 }}>
             <Text style={type.label}>Je betaalt</Text>
             <View style={styles.line}>
               <TextInput
@@ -100,7 +231,12 @@ export default function Swap() {
               <Text style={[type.small, tooMuch && { color: colors.loss }]}>
                 {tooMuch ? 'Onvoldoende saldo' : formatEur(amount * from.priceEur)}
               </Text>
-              <Pressable onPress={() => setAmountText(String(+from.balance.toFixed(6)).replace('.', ','))}>
+              <Pressable
+                onPress={() => {
+                  const max = from.mint === SOL_MINT ? Math.max(0, from.balance - 0.01) : from.balance;
+                  setAmountText(String(+max.toFixed(6)).replace('.', ','));
+                }}
+              >
                 <Text style={[type.small, { color: colors.accent }]}>Saldo {formatAmount(from.balance)}</Text>
               </Pressable>
             </View>
@@ -114,12 +250,14 @@ export default function Swap() {
             <Text style={type.label}>Je ontvangt</Text>
             <View style={styles.line}>
               <Text style={[styles.amount, !quote && { color: colors.textSecondary }]} numberOfLines={1}>
-                {loading ? '…' : quote ? formatAmount(quote.out, 6) : '0'}
+                {loading ? '…' : quote ? formatAmount(quote.outAmount, 6) : '0'}
               </Text>
               <TokenButton token={to} onPress={() => setPicker('to')} />
             </View>
-            <Text style={type.small}>{quote ? formatEur(quote.out * to.priceEur) : ' '}</Text>
+            <Text style={type.small}>{quote && to.priceEur ? formatEur(quote.outAmount * to.priceEur) : ' '}</Text>
           </Card>
+
+          {quoteError && <Warning text={quoteError} />}
 
           {quote && (
             <Card style={{ marginTop: space.md }}>
@@ -127,13 +265,21 @@ export default function Swap() {
               <Divider />
               <Row label="Route" value={`Jupiter · ${quote.route}`} />
               <Divider />
-              <Row label="Prijsimpact" value={`${quote.impact.toFixed(2).replace('.', ',')}%`} valueStyle={quote.impact > 2 ? { color: colors.loss } : undefined} />
+              <Row
+                label="Prijsimpact"
+                value={`${quote.impactPct.toFixed(2).replace('.', ',')}%`}
+                valueStyle={quote.impactPct > 2 ? { color: colors.loss } : undefined}
+              />
               <Divider />
-              <Row label={`Orbit-fee (${(config.platformFeeBps / 100).toLocaleString('nl-NL')}%)`} value={`${formatAmount(quote.fee, 6)} ${to.symbol}`} />
+              <Row
+                label={`Orbit-fee (${(config.platformFeeBps / 100).toLocaleString('nl-NL')}%)`}
+                value={quote.feeAmount > 0 ? `${formatAmount(quote.feeAmount, 6)} ${to.symbol}` : 'Gratis'}
+              />
               <Divider />
-              <Row label="Minimaal ontvangen" value={`${formatAmount(minReceived, 6)} ${to.symbol}`} />
+              <Row label="Minimaal ontvangen" value={`${formatAmount(quote.minOut, 6)} ${to.symbol}`} />
             </Card>
           )}
+          {quote && quote.impactPct > 5 && <Warning text="Hoge prijsimpact: je krijgt flink minder dan de marktprijs." />}
 
           <Text style={[type.label, { marginTop: space.xl, marginBottom: space.sm }]}>Slippage</Text>
           <View style={{ flexDirection: 'row', gap: space.sm }}>
@@ -143,49 +289,113 @@ export default function Swap() {
           </View>
         </ScrollView>
         <View style={{ padding: space.xl }}>
-          <Button label="Swappen" disabled={!quote || tooMuch || loading} loading={busy} onPress={doSwap} />
+          <Button label="Controleren" disabled={!quote || tooMuch || loading || devnetBlocked} onPress={startReview} />
         </View>
       </KeyboardAvoidingView>
 
-      <Modal visible={picker !== null} transparent animationType="slide" onRequestClose={() => setPicker(null)}>
-        <Pressable style={styles.backdrop} onPress={() => setPicker(null)} />
+      {/* Review-sheet: simulatie vóór ondertekenen */}
+      <Modal visible={!!review} transparent animationType="slide" onRequestClose={() => {
+          if (!busy) setReview(null);
+        }}>
+        <Pressable style={styles.backdrop} onPress={() => !busy && setReview(null)} />
         <View style={styles.sheet}>
-          <Text style={[type.h1, { marginBottom: space.md }]}>Kies token</Text>
-          <ScrollView style={{ maxHeight: 420 }}>
-            {ALL.map((t) => (
-              <Pressable
-                key={t.symbol}
-                style={styles.pickRow}
-                onPress={() => {
-                  if (picker === 'from') {
-                    if (t.symbol === toSym) setToSym(fromSym);
-                    setFromSym(t.symbol);
-                  } else {
-                    if (t.symbol === fromSym) setFromSym(toSym);
-                    setToSym(t.symbol);
-                  }
-                  setPicker(null);
-                }}
-              >
-                <TokenIcon symbol={t.symbol} color={t.color} size={36} />
-                <View style={{ flex: 1 }}>
-                  <Text style={type.list}>{t.symbol}</Text>
-                  <Text style={type.small}>{t.name}</Text>
-                </View>
-                {t.balance > 0 && <Text style={type.small}>{formatAmount(t.balance)}</Text>}
-              </Pressable>
-            ))}
-          </ScrollView>
+          <Text style={type.h1}>Bevestig swap</Text>
+          <Text style={[type.body, { color: colors.textSecondary, marginTop: space.xs }]}>
+            {formatAmount(amount, 6)} {from.symbol} → ±{formatAmount(quote?.outAmount ?? 0, 6)} {to.symbol}
+          </Text>
+          <SimulationCard
+            sim={review?.sim ?? null}
+            loading={!!review?.loading}
+            error={review?.error}
+            extraOut={[{ label: `${from.symbol} eruit`, value: `-${formatAmount(amount, 6)}` }]}
+          />
+          <View style={{ gap: space.md, marginTop: space.xl }}>
+            <Button
+              label="Swappen"
+              loading={busy}
+              disabled={!isDemo && (!review?.tx || !!review?.loading || !review?.sim?.ok)}
+              onPress={confirmSwap}
+            />
+            <Button label="Annuleren" variant="secondary" disabled={busy} onPress={() => setReview(null)} />
+          </View>
         </View>
       </Modal>
+
+      <TokenPicker
+        visible={picker !== null}
+        tokens={picker === 'from' ? all.filter((t) => t.balance > 0) : all}
+        onClose={() => setPicker(null)}
+        onPick={(t) => {
+          if (!all.some((a) => a.mint === t.mint)) setExtra((prev) => [...prev, t]);
+          if (picker === 'from') {
+            if (t.mint === toMint) setToMint(fromMint);
+            setFromMint(t.mint);
+          } else {
+            if (t.mint === fromMint) setFromMint(toMint);
+            setToMint(t.mint);
+          }
+          setPicker(null);
+        }}
+        allowSearch={picker === 'to'}
+      />
     </SafeAreaView>
+  );
+}
+
+function TokenPicker({
+  visible,
+  tokens,
+  onClose,
+  onPick,
+  allowSearch,
+}: {
+  visible: boolean;
+  tokens: SwapToken[];
+  onClose: () => void;
+  onPick: (t: SwapToken) => void;
+  allowSearch: boolean;
+}) {
+  const [q, setQ] = useState('');
+  const search = useTokenSearch(allowSearch ? q : '');
+  const local = tokens.filter((t) => !q || `${t.symbol} ${t.name}`.toLowerCase().includes(q.toLowerCase()));
+  const remote = (search.data ?? []).filter((m) => !local.some((l) => l.mint === m.mint)).map((m) => ({ ...m, balance: 0 }));
+  const list = [...local, ...remote];
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} />
+      <View style={styles.sheet}>
+        <Text style={[type.h1, { marginBottom: space.md }]}>Kies token</Text>
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder={allowSearch ? 'Zoek naam, symbool of adres' : 'Filter'}
+          placeholderTextColor={colors.textSecondary}
+          autoCapitalize="none"
+          style={styles.search}
+        />
+        {search.isFetching && <ActivityIndicator color={colors.accent} style={{ marginVertical: space.sm }} />}
+        <ScrollView style={{ maxHeight: 400 }} keyboardShouldPersistTaps="handled">
+          {list.map((t) => (
+            <Pressable key={t.mint} style={styles.pickRow} onPress={() => onPick(t)}>
+              <TokenIcon symbol={t.symbol} color={t.color} logo={t.logo} size={36} />
+              <View style={{ flex: 1 }}>
+                <Text style={type.list}>{t.symbol}</Text>
+                <Text style={type.small} numberOfLines={1}>{t.name}</Text>
+              </View>
+              {t.balance > 0 && <Text style={type.small}>{formatAmount(t.balance)}</Text>}
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+    </Modal>
   );
 }
 
 function TokenButton({ token, onPress }: { token: SwapToken; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={styles.tokenBtn}>
-      <TokenIcon symbol={token.symbol} color={token.color} size={28} />
+      <TokenIcon symbol={token.symbol} color={token.color} logo={token.logo} size={28} />
       <Text style={[type.list, { fontSize: 16 }]}>{token.symbol}</Text>
       <Icon name="chevron-down" size={16} color={colors.textSecondary} />
     </Pressable>
@@ -195,7 +405,7 @@ function TokenButton({ token, onPress }: { token: SwapToken; onPress: () => void
 const styles = StyleSheet.create({
   body: { padding: space.xl },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
-  amount: { flex: 1, fontFamily: fonts.extrabold, fontSize: 36, color: colors.text, paddingVertical: space.sm },
+  amount: { flex: 1, minWidth: 0, fontFamily: fonts.extrabold, fontSize: 36, color: colors.text, paddingVertical: space.sm },
   flip: { alignItems: 'center', marginVertical: -14, zIndex: 1 },
   tokenBtn: {
     flexDirection: 'row',
@@ -214,6 +424,17 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.card,
     padding: space.xl,
     paddingBottom: 40,
+  },
+  search: {
+    height: 48,
+    borderRadius: radius.pill,
+    backgroundColor: colors.input,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: space.lg,
+    color: colors.text,
+    fontFamily: fonts.medium,
+    marginBottom: space.sm,
   },
   pickRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
 });

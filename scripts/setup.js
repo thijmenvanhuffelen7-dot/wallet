@@ -24,5 +24,19 @@ if (!fs.existsSync(path.join(root, 'node_modules'))) {
   console.log('✓ node_modules aanwezig');
 }
 
-console.log('\nKlaar. Start de app met: npx expo start');
-console.log('Scan de QR-code met Expo Go (iPhone: Camera-app, Android: Expo Go-app).');
+// Laat zien wat al ingevuld is
+const vars = Object.fromEntries(
+  fs.readFileSync(env, 'utf8').split('\n').filter((l) => l.includes('=') && !l.startsWith('#')).map((l) => {
+    const i = l.indexOf('=');
+    return [l.slice(0, i).trim(), l.slice(i + 1).trim()];
+  }),
+);
+const check = (k, what) => console.log(`${vars[k] ? '✓' : '·'} ${what}${vars[k] ? '' : ' (leeg → demo)'}`);
+check('EXPO_PUBLIC_PRIVY_APP_ID', 'Privy App ID');
+check('EXPO_PUBLIC_SUPABASE_URL', 'Supabase URL');
+check('EXPO_PUBLIC_SUPABASE_ANON_KEY', 'Supabase anon key');
+check('EXPO_PUBLIC_JUPITER_FEE_WALLET', 'Fee-wallet voor swaps');
+
+console.log('\nKlaar. Zie SETUP.md voor de volgende stappen.');
+console.log('Snel kijken (demo, zonder keys): npx expo start  → open in Expo Go of druk w voor web.');
+console.log('Echte wallet: development build nodig → npm run build:dev');
