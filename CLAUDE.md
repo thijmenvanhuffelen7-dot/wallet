@@ -45,6 +45,9 @@ src/
   lib/jupiter.ts              quote + swap-tx + fee-account-check
   lib/tx.ts                   useSendTransaction(): biometrie → Privy sign → versturen
   lib/push.ts                 Expo push token registreren
+  query.ts                    QueryClient, cache op schijf (alleen publieke chain-data), AppState-pauze,
+                              useManualRefresh, refreshAfterTx
+  components/QrCode.tsx       eigen QR (qrcode-generator); géén react-native-qrcode-svg (trekt CSS-parser mee)
   settings.tsx                valuta, biometrie, spam verbergen, saldo verbergen (SecureStore)
   types.ts                    gedeelde types (zelfde vorm als backend-JSON)
   theme.ts                    ALLE kleuren/fonts. Nooit losse hex-codes in schermen.
@@ -71,6 +74,14 @@ supabase/
 - Edge Functions die gebruikersdata schrijven verifiëren het Privy access token (`x-privy-token`) en halen het
   wallet-adres bij Privy op; vertrouw nooit een adres dat de app meestuurt.
 - Test op **devnet**; Jupiter (swap/stake) werkt alleen op mainnet.
+
+## Performance-regels
+- Fonts per gewicht importeren (`@expo-google-fonts/inter/400Regular`), nooit het hoofdpakket (bundelt alle 18).
+- Afbeeldingen via `expo-image` met `cachePolicy="memory-disk"`.
+- Lange lijsten via `FlatList` met gememoiseerde rijen; pull-to-refresh via `useManualRefresh`.
+- Na een transactie `refreshAfterTx()` aanroepen; server-cache voor saldo/activiteit is 3 s.
+- Transacties: compute-limiet krap houden (SOL 5k, SPL 50k, Token-2022 200k), `sendSigned` zendt opnieuw uit
+  tot bevestiging; transacties ouder dan `TX_MAX_AGE_MS` opnieuw bouwen vóór ondertekenen.
 
 ## Commando's
 ```

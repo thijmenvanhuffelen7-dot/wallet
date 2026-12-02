@@ -9,6 +9,7 @@ import { useAuth } from '../../src/auth';
 import { Icon } from '../../src/components/Icon';
 import { Button, CircleButton, Pill } from '../../src/components/ui';
 import { registerForPush } from '../../src/lib/push';
+import { useSettings } from '../../src/settings';
 import { colors, fonts, radius, space, type } from '../../src/theme';
 
 const TABS = [
@@ -22,6 +23,7 @@ export default function MainLayout() {
   const pathname = usePathname();
   const { user, ready, walletStatus, walletError, retryWallet, logout } = useAuth();
   const profile = useProfile();
+  const { settings } = useSettings();
 
   useEffect(() => {
     if (user?.address) registerForPush(user.address).catch(() => {});
@@ -66,7 +68,8 @@ export default function MainLayout() {
       </View>
 
       <View style={{ flex: 1 }}>
-        <Slot />
+        {/* key: bij valutawissel de bedragen opnieuw tekenen zonder de navigatie te resetten */}
+        <Slot key={settings.currency} />
       </View>
 
       <View style={[styles.bottom, { bottom: Math.max(insets.bottom, space.lg) }]} pointerEvents="box-none">

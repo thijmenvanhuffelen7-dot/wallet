@@ -45,7 +45,9 @@ Deno.serve(
   handler(async (body) => {
     const address = requireAddress(body.address);
     const key = env('HELIUS_API_KEY');
-    const txs = await fetchJson<EnhancedTx[]>(`${apiBase()}/v0/addresses/${address}/transactions?api-key=${key}&limit=50`);
+    const txs = await cached(`act:${address}`, 3_000, () =>
+      fetchJson<EnhancedTx[]>(`${apiBase()}/v0/addresses/${address}/transactions?api-key=${key}&limit=50`),
+    );
     const sym = await symbols(txs.flatMap((t) => (t.tokenTransfers ?? []).map((x) => x.mint)));
     const symOf = (mint: string) => sym[mint] ?? short(mint);
 

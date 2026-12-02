@@ -17,13 +17,24 @@ function toFiat(eur: number) {
   return fiat === 'USD' ? eur * usdPerEur : eur;
 }
 
+// Formatters zijn duur om te maken; één per valuta hergebruiken.
+const fiatFormatters = new Map<string, Intl.NumberFormat>();
+function fiatFormatter(): Intl.NumberFormat {
+  let f = fiatFormatters.get(fiat);
+  if (!f) {
+    f = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: fiat, currencyDisplay: 'narrowSymbol' });
+    fiatFormatters.set(fiat, f);
+  }
+  return f;
+}
+
 export function formatEur(valueEur: number): string {
   const value = toFiat(valueEur);
   const symbol = fiat === 'USD' ? '$' : '€';
   if (value !== 0 && Math.abs(value) < 0.01) {
     return symbol + value.toLocaleString('nl-NL', { maximumSignificantDigits: 3 });
   }
-  return new Intl.NumberFormat('nl-NL', { style: 'currency', currency: fiat }).format(value);
+  return fiatFormatter().format(value);
 }
 
 export function formatAmount(value: number, maxDecimals = 4): string {

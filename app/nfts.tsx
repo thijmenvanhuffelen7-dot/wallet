@@ -1,7 +1,9 @@
 // Scherm 12 – NFT's: Helius DAS (getAssetsByOwner) via Supabase, spam verbergen.
 import { router } from 'expo-router';
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNfts } from '../src/api/hooks';
+import { useManualRefresh } from '../src/query';
 import { useSettings } from '../src/settings';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState } from '../src/components/TokenRow';
@@ -11,6 +13,7 @@ import { colors, radius, space, type } from '../src/theme';
 
 export default function Nfts() {
   const query = useNfts();
+  const { refreshing, onRefresh } = useManualRefresh(query.refetch);
   const { settings } = useSettings();
   const nfts = (query.data ?? []).filter((n) => !(settings.hideSpam && n.spam));
   const byCollection = nfts.reduce<Record<string, Nft[]>>((acc, n) => {
@@ -23,7 +26,7 @@ export default function Nfts() {
       <Header title="NFT's" />
       <ScrollView
         contentContainerStyle={{ padding: space.lg, paddingBottom: 48 }}
-        refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.accent} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
       >
         <QueryState loading={query.isLoading} error={query.error} onRetry={() => query.refetch()} />
         {query.isSuccess && nfts.length === 0 && <EmptyState text="Nog geen NFT's in deze wallet." />}
@@ -36,7 +39,7 @@ export default function Nfts() {
               {items.map((n) => (
                 <Pressable key={n.id} style={styles.item} onPress={() => router.push(`/nft/${encodeURIComponent(n.id)}`)}>
                   {n.image ? (
-                    <Image source={{ uri: n.image }} style={[styles.image, { backgroundColor: n.color }]} />
+                    <Image source={n.image} recyclingKey={n.id} cachePolicy="memory-disk" contentFit="cover" transition={150} style={[styles.image, { backgroundColor: n.color }]} />
                   ) : (
                     <View style={[styles.image, { backgroundColor: n.color }]} />
                   )}

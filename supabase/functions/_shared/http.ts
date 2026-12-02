@@ -50,15 +50,26 @@ export function requireAddress(v: unknown, field = 'address'): string {
   return v;
 }
 
-/** Simpele in-memory cache per function-instance (scheelt API-quota). */
+/**
+ * In-memory cache per function-instance (scheelt API-quota en tijd).
+ * Gelijktijdige verzoeken voor dezelfde key delen één upstream-call.
+ */
 const cache = new Map<string, { at: number; value: unknown }>();
+const inflight = new Map<string, Promise<unknown>>();
 export async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < ttlMs) return hit.value as T;
-  const value = await fn();
-  cache.set(key, { at: Date.now(), value });
-  if (cache.size > 500) cache.delete(cache.keys().next().value!);
-  return value;
+  const running = inflight.get(key);
+  if (running) return running as Promise<T>;
+  const p = fn()
+    .then((value) => {
+      cache.set(key, { at: Date.now(), value });
+      if (cache.size > 500) cache.delete(cache.keys().next().value!);
+      return value;
+    })
+    .finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
 }
 
 export async function fetchJson<T = unknown>(url: string, init?: RequestInit): Promise<T> {

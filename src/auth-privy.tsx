@@ -10,6 +10,7 @@ import type { Transaction, VersionedTransaction } from '@solana/web3.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AuthContext, type AuthState, type AuthUser } from './auth';
 import { config } from './config';
+import { clearQueryCache } from './query';
 
 export function PrivyAuthProvider({ children }: { children: ReactNode }) {
   return (
@@ -98,6 +99,7 @@ function Bridge({ children }: { children: ReactNode }) {
       },
       async logout() {
         await logout();
+        await clearQueryCache();
         setPendingEmail(null);
       },
       getAccessToken,

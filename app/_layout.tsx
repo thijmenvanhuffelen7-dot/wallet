@@ -1,12 +1,11 @@
-import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-  Inter_800ExtraBold,
-  useFonts,
-} from '@expo-google-fonts/inter';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+// Fonts per gewicht importeren: het hoofdpakket bundelt alle 18 varianten (~6 MB).
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { Inter_800ExtraBold } from '@expo-google-fonts/inter/800ExtraBold';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
@@ -15,6 +14,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../src/auth';
 import { setAccessTokenGetter } from '../src/lib/backend';
+import { persistOptions, queryClient } from '../src/query';
 import { SendProvider } from '../src/send';
 import { SettingsProvider, useSettings } from '../src/settings';
 import { colors } from '../src/theme';
@@ -24,10 +24,6 @@ const theme = {
   colors: { ...DarkTheme.colors, background: colors.bg, card: colors.bg, primary: colors.accent, text: colors.text, border: colors.border },
 };
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 15_000 } },
-});
-
 /** Geeft niet-React code (backend.ts) toegang tot het Privy access token. */
 function BackendBridge({ children }: { children: ReactNode }) {
   const { getAccessToken } = useAuth();
@@ -36,11 +32,10 @@ function BackendBridge({ children }: { children: ReactNode }) {
 }
 
 function AppStack() {
-  const { settings, loaded } = useSettings();
+  const { loaded } = useSettings();
   if (!loaded) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   return (
-    // key: bij valutawissel alles opnieuw renderen met het nieuwe formaat
-    <Stack key={settings.currency} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="login" />
       <Stack.Screen name="(main)" options={{ animation: 'fade' }} />
@@ -70,7 +65,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaProvider>
         <ThemeProvider value={theme}>
-          <QueryClientProvider client={queryClient}>
+          <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
             <SettingsProvider>
               <AuthProvider>
                 <BackendBridge>
@@ -81,7 +76,7 @@ export default function RootLayout() {
                 </BackendBridge>
               </AuthProvider>
             </SettingsProvider>
-          </QueryClientProvider>
+          </PersistQueryClientProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

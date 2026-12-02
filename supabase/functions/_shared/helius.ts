@@ -54,6 +54,30 @@ export type DasResult = {
   nativeBalance?: { lamports: number; price_per_sol?: number; total_price?: number };
 };
 
+/**
+ * Assets van een wallet. Probeert eerst searchAssets met tokenType (alleen tokens óf alleen NFT's:
+ * veel kleinere antwoorden bij wallets met veel NFT's), en valt terug op getAssetsByOwner.
+ */
+export async function assetsOf(owner: string, kind: 'fungible' | 'nonFungible'): Promise<DasResult> {
+  try {
+    const res = await rpc<DasResult>('searchAssets', {
+      ownerAddress: owner,
+      tokenType: kind,
+      page: 1,
+      limit: 1000,
+      displayOptions: {
+        showNativeBalance: kind === 'fungible',
+        showZeroBalance: false,
+        showCollectionMetadata: kind === 'nonFungible',
+      },
+    });
+    if (res && Array.isArray(res.items)) return res;
+  } catch (e) {
+    console.warn('searchAssets faalde, fallback naar getAssetsByOwner', e);
+  }
+  return getAssetsByOwner(owner, { fungible: kind === 'fungible' });
+}
+
 export function getAssetsByOwner(owner: string, opts: { fungible: boolean; page?: number }) {
   return rpc<DasResult>('getAssetsByOwner', {
     ownerAddress: owner,

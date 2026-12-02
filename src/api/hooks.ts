@@ -38,6 +38,7 @@ export function useNfts() {
   return useQuery({
     queryKey: ['nfts', address],
     enabled: !!address,
+    staleTime: 60_000, // NFT's veranderen zelden
     queryFn: async (): Promise<Nft[]> =>
       hasBackend ? (await callFn<{ items: Nft[] }>('nfts', { address })).items : delay(mock.nfts),
   });

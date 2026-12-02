@@ -1,6 +1,7 @@
 // Scherm 13 – NFT-detail: afbeelding, traits, collectie, versturen. Geen NFT-aankopen in de app (App Store-regels).
 import { router, useLocalSearchParams } from 'expo-router';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNfts } from '../../src/api/hooks';
 import { Button, Card, Divider, Header, QueryState, Row } from '../../src/components/ui';
@@ -33,7 +34,7 @@ export default function NftDetail() {
       <Header title={nft.name} />
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 48 }}>
         {nft.image ? (
-          <Image source={{ uri: nft.image }} style={[styles.image, { backgroundColor: nft.color }]} resizeMode="cover" />
+          <Image source={nft.image} cachePolicy="memory-disk" contentFit="cover" transition={150} style={[styles.image, { backgroundColor: nft.color }]} />
         ) : (
           <View style={[styles.image, { backgroundColor: nft.color }]} />
         )}

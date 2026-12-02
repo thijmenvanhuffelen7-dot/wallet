@@ -1,6 +1,5 @@
 // Scherm 9 – Swap via Jupiter: debounced quote, route, slippage, Orbit-fee, simulatie, ondertekenen met Privy.
 import type { VersionedTransaction } from '@solana/web3.js';
-import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -26,7 +25,8 @@ import { formatAmount, formatEur, normalizeAmount, parseAmount } from '../src/fo
 import { buildSwapTransaction, getQuote, routeLabel, type QuoteResult } from '../src/lib/jupiter';
 import { simulate, type SimulationResult } from '../src/lib/simulate';
 import { fromRawAmount, getMintDecimals, SOL_MINT, toRawAmount } from '../src/lib/solana';
-import { useSendTransaction } from '../src/lib/tx';
+import { TX_MAX_AGE_MS, useSendTransaction } from '../src/lib/tx';
+import { refreshAfterTx } from '../src/query';
 import { useSendDraft } from '../src/send';
 import { useSettings } from '../src/settings';
 import { colors, fonts, radius, space, type } from '../src/theme';
@@ -52,12 +52,14 @@ const POPULAR: SwapToken[] = [
 ];
 const SLIPPAGES = [0.5, 1, 3];
 
-type Quote = { outAmount: number; rate: number; feeAmount: number; route: string; impactPct: number; minOut: number };
+type Quote = { outAmount: number; rate: number; feeAmount: number; route: string; impactPct: number; minOut: number; key: string };
+type Review = { tx: VersionedTransaction | null; sim: SimulationResult | null; loading: boolean; error: string | null; builtAt: number; note?: string };
+/** Quotes verouderen snel; zolang het scherm open is verversen we ze. */
+const QUOTE_REFRESH_MS = 20_000;
 
 export default function Swap() {
   const params = useLocalSearchParams<{ from?: string; to?: string; title?: string }>();
   const owner = useAddress();
-  const qc = useQueryClient();
   const sendTx = useSendTransaction();
   const { setResult } = useSendDraft();
   const { settings } = useSettings();
@@ -83,7 +85,8 @@ export default function Swap() {
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [picker, setPicker] = useState<'from' | 'to' | null>(null);
-  const [review, setReview] = useState<{ tx: VersionedTransaction | null; sim: SimulationResult | null; loading: boolean; error: string | null } | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
+  const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
 
   // Prijs/naam ophalen voor tokens die niet in de wallet zitten (bv. via ?to=)
@@ -102,6 +105,16 @@ export default function Swap() {
   const amount = parseAmount(amountText);
   const tooMuch = amount > from.balance;
   const devnetBlocked = !isDemo && config.cluster === 'devnet';
+
+  const quoteKey = `${amountText}|${fromMint}|${toMint}|${slippage}`;
+  const quoteFresh = !!quote && quote.key === quoteKey;
+
+  // Koers automatisch verversen zolang er een quote staat en er geen review open is.
+  useEffect(() => {
+    if (!quote || review) return;
+    const id = setInterval(() => setTick((t) => t + 1), QUOTE_REFRESH_MS);
+    return () => clearInterval(id);
+  }, [quote, review]);
 
   // Debounced quote bij elke wijziging.
   useEffect(() => {
@@ -125,6 +138,7 @@ export default function Swap() {
             route: 'Orca',
             impactPct: 0.05,
             minOut: (gross - fee) * (1 - slippage / 100),
+            key: quoteKey,
           });
           return;
         }
@@ -146,6 +160,7 @@ export default function Swap() {
           route: routeLabel(res.quote),
           impactPct: Number(res.quote.priceImpactPct) * 100,
           minOut: fromRawAmount(res.quote.otherAmountThreshold, outDecimals),
+          key: quoteKey,
         });
       } catch (e) {
         if (controller.signal.aborted) return;
@@ -154,37 +169,53 @@ export default function Swap() {
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
-    }, 450);
+    }, tick > 0 && quoteFresh ? 0 : 450);
     return () => {
       controller.abort();
       clearTimeout(id);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [amountText, fromMint, toMint, slippage, from.priceEur, to.priceEur]);
+  }, [amountText, fromMint, toMint, slippage, from.priceEur, to.priceEur, tick]);
 
   function flip() {
     setFromMint(toMint);
     setToMint(fromMint);
   }
 
-  async function startReview() {
+  async function startReview(note?: string) {
     if (isDemo) {
-      setReview({ tx: null, sim: null, loading: false, error: null });
+      setReview({ tx: null, sim: null, loading: false, error: null, builtAt: Date.now() });
       return;
     }
-    if (!quoteRaw || !owner) return;
-    setReview({ tx: null, sim: null, loading: true, error: null });
+    if (!owner) return;
+    setReview({ tx: null, sim: null, loading: true, error: null, builtAt: 0, note });
     try {
-      const tx = await buildSwapTransaction(quoteRaw, owner);
+      // Altijd met een verse quote bouwen, anders faalt de swap op slippage.
+      const inDecimals = from.decimals ?? (await getMintDecimals(fromMint));
+      const fresh =
+        quoteRaw && quoteFresh && !note
+          ? quoteRaw
+          : await getQuote({
+              inputMint: fromMint,
+              outputMint: toMint,
+              amountRaw: toRawAmount(normalizeAmount(amountText), inDecimals),
+              slippageBps: Math.round(slippage * 100),
+            });
+      const tx = await buildSwapTransaction(fresh, owner);
       const sim = await simulate(tx, owner);
-      setReview({ tx, sim, loading: false, error: null });
+      setReview({ tx, sim, loading: false, error: null, builtAt: Date.now(), note });
     } catch (e) {
-      setReview({ tx: null, sim: null, loading: false, error: e instanceof Error ? e.message : String(e) });
+      setReview({ tx: null, sim: null, loading: false, error: e instanceof Error ? e.message : String(e), builtAt: 0, note });
     }
   }
 
   async function confirmSwap() {
     if (!review) return;
+    if (!isDemo && Date.now() - review.builtAt > TX_MAX_AGE_MS) {
+      // Te lang gewacht: nieuwe koers + transactie ophalen en de gebruiker opnieuw laten bevestigen.
+      await startReview('De koers is vernieuwd. Controleer en bevestig opnieuw.');
+      return;
+    }
     setBusy(true);
     try {
       const signature = await sendTx(review.tx!);
@@ -193,8 +224,7 @@ export default function Swap() {
         subtitle: `${formatAmount(amount, 6)} ${from.symbol} → ${formatAmount(quote?.outAmount ?? 0, 6)} ${to.symbol}`,
         signature,
       });
-      qc.invalidateQueries({ queryKey: ['portfolio'] });
-      qc.invalidateQueries({ queryKey: ['activity'] });
+      refreshAfterTx();
       setReview(null);
       router.replace('/success');
     } catch (e) {
@@ -250,7 +280,7 @@ export default function Swap() {
             <Text style={type.label}>Je ontvangt</Text>
             <View style={styles.line}>
               <Text style={[styles.amount, !quote && { color: colors.textSecondary }]} numberOfLines={1}>
-                {loading ? '…' : quote ? formatAmount(quote.outAmount, 6) : '0'}
+                {loading && !quoteFresh ? '…' : quote ? formatAmount(quote.outAmount, 6) : '0'}
               </Text>
               <TokenButton token={to} onPress={() => setPicker('to')} />
             </View>
@@ -289,7 +319,7 @@ export default function Swap() {
           </View>
         </ScrollView>
         <View style={{ padding: space.xl }}>
-          <Button label="Controleren" disabled={!quote || tooMuch || loading || devnetBlocked} onPress={startReview} />
+          <Button label="Controleren" disabled={!quoteFresh || tooMuch || devnetBlocked} onPress={() => startReview()} />
         </View>
       </KeyboardAvoidingView>
 
@@ -303,6 +333,7 @@ export default function Swap() {
           <Text style={[type.body, { color: colors.textSecondary, marginTop: space.xs }]}>
             {formatAmount(amount, 6)} {from.symbol} → ±{formatAmount(quote?.outAmount ?? 0, 6)} {to.symbol}
           </Text>
+          {review?.note && <Text style={[type.small, { color: colors.accent, marginTop: space.sm }]}>{review.note}</Text>}
           <SimulationCard
             sim={review?.sim ?? null}
             loading={!!review?.loading}

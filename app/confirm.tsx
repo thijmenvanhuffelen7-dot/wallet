@@ -1,8 +1,7 @@
 // Scherm 6 – Bevestigen: transactie bouwen, simuleren (wat gaat eruit), ondertekenen met Privy, versturen.
 import type { VersionedTransaction } from '@solana/web3.js';
-import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAddress } from '../src/auth';
@@ -12,7 +11,8 @@ import { config, isDemo } from '../src/config';
 import { formatAmount, formatEur, shortAddress } from '../src/format';
 import { simulate, type SimulationResult } from '../src/lib/simulate';
 import { buildTransfer } from '../src/lib/solana';
-import { useSendTransaction } from '../src/lib/tx';
+import { TX_MAX_AGE_MS, useSendTransaction } from '../src/lib/tx';
+import { refreshAfterTx } from '../src/query';
 import { useSendDraft } from '../src/send';
 import { colors, space, type } from '../src/theme';
 
@@ -20,13 +20,13 @@ export default function Confirm() {
   const { draft, setResult } = useSendDraft();
   const owner = useAddress();
   const sendTx = useSendTransaction();
-  const qc = useQueryClient();
   const [tx, setTx] = useState<VersionedTransaction | null>(null);
   const [sim, setSim] = useState<SimulationResult | null>(null);
   const [preparing, setPreparing] = useState(!isDemo);
   const [prepError, setPrepError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const builtAt = useRef(0);
 
   useEffect(() => {
     if (!draft || !owner || isDemo) return;
@@ -41,6 +41,7 @@ export default function Confirm() {
           decimals: draft.decimals,
         });
         if (cancelled) return;
+        builtAt.current = Date.now();
         setTx(built);
         const result = await simulate(built, owner);
         if (!cancelled) setSim(result);
@@ -65,11 +66,19 @@ export default function Confirm() {
     setSendError(null);
     try {
       if (!isDemo && !tx) throw new Error('Transactie is nog niet klaar.');
-      const signature = await sendTx(tx!);
+      let toSend = tx!;
+      // Lang op dit scherm gebleven? Dan is de blockhash bijna verlopen: zelfde transfer opnieuw bouwen en checken.
+      if (!isDemo && Date.now() - builtAt.current > TX_MAX_AGE_MS) {
+        toSend = await buildTransfer({ from: owner!, to: draft!.address, mint: draft!.mint, amount: draft!.amount, decimals: draft!.decimals });
+        const fresh = await simulate(toSend, owner!);
+        setSim(fresh);
+        if (!fresh.ok) throw new Error('Simulatie mislukt: deze transactie zou nu falen.');
+        builtAt.current = Date.now();
+        setTx(toSend);
+      }
+      const signature = await sendTx(toSend);
       setResult({ title: 'Verstuurd', subtitle: `${label} naar ${to}`, signature });
-      qc.invalidateQueries({ queryKey: ['portfolio'] });
-      qc.invalidateQueries({ queryKey: ['activity'] });
-      qc.invalidateQueries({ queryKey: ['nfts'] });
+      refreshAfterTx();
       router.replace('/success');
     } catch (e) {
       setSendError(e instanceof Error ? e.message : String(e));

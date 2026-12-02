@@ -3,9 +3,9 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
-import QRCode from 'react-native-qrcode-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../src/auth';
+import { QrCode } from '../src/components/QrCode';
 import { Button, Header } from '../src/components/ui';
 import { WALLET } from '../src/mock';
 import { colors, fonts, radius, space, type } from '../src/theme';
@@ -27,7 +27,7 @@ export default function Receive() {
       <Header title="Ontvangen" />
       <View style={styles.body}>
         <View style={styles.qr}>
-          <QRCode value={`solana:${address}`} size={232} backgroundColor="#FFFFFF" color="#000000" />
+          <QrCode value={`solana:${address}`} size={232} />
         </View>
         <Text style={[type.small, { textAlign: 'center' }]}>Jouw Solana-adres</Text>
         <View>

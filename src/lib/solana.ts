@@ -29,7 +29,7 @@ export function getConnection(): Connection {
     _connection = new Connection(functionsUrl('rpc'), {
       commitment: 'confirmed',
       httpHeaders: headers,
-      // Geen websockets via de proxy; bevestigen gebeurt met polling (zie confirmSignature).
+      // Geen websockets via de proxy; bevestigen gebeurt met polling (zie sendSigned).
       wsEndpoint: 'wss://invalid.localhost',
       disableRetryOnRateLimit: false,
     });
@@ -58,17 +58,21 @@ export function fromRawAmount(raw: bigint | string | number, decimals: number): 
   return Number(BigInt(raw)) / 10 ** decimals;
 }
 
-async function priorityFeeIx(connection: Connection): Promise<TransactionInstruction[]> {
+/**
+ * Compute-budget: limiet zo krap mogelijk (de prioriteitsfee = limiet × prijs),
+ * prijs op basis van recente fees voor déze accounts (75e percentiel).
+ */
+async function priorityFeeIx(connection: Connection, units: number, accounts: PublicKey[]): Promise<TransactionInstruction[]> {
   let microLamports = 10_000;
   try {
-    const fees = await connection.getRecentPrioritizationFees();
+    const fees = await connection.getRecentPrioritizationFees({ lockedWritableAccounts: accounts });
     const sorted = fees.map((f) => f.prioritizationFee).filter((n) => n > 0).sort((a, b) => a - b);
     if (sorted.length) microLamports = Math.min(2_000_000, Math.max(5_000, sorted[Math.floor(sorted.length * 0.75)]));
   } catch {
     // standaardwaarde
   }
   return [
-    ComputeBudgetProgram.setComputeUnitLimit({ units: 120_000 }),
+    ComputeBudgetProgram.setComputeUnitLimit({ units }),
     ComputeBudgetProgram.setComputeUnitPrice({ microLamports }),
   ];
 }
@@ -87,9 +91,11 @@ export async function buildTransfer(p: TransferParams): Promise<VersionedTransac
   const connection = getConnection();
   const from = new PublicKey(p.from);
   const to = new PublicKey(p.to);
-  const instructions: TransactionInstruction[] = await priorityFeeIx(connection);
+  const instructions: TransactionInstruction[] = [];
 
   if (!p.mint || p.mint === SOL_MINT) {
+    // SOL-transfer kost ±150 CU (+ compute-budget-instructies); ruime marge.
+    instructions.push(...(await priorityFeeIx(connection, 5_000, [from, to])));
     instructions.push(
       SystemProgram.transfer({ fromPubkey: from, toPubkey: to, lamports: toRawAmount(p.amount, 9) }),
     );
@@ -105,6 +111,8 @@ export async function buildTransfer(p: TransferParams): Promise<VersionedTransac
     } catch {
       throw new Error('Dit adres kan geen tokens ontvangen (geen gewone wallet).');
     }
+    // ATA aanmaken (±25k CU) + transferChecked (±6k CU), Token-2022 kan transfer-hooks hebben, dus ruimer.
+    instructions.push(...(await priorityFeeIx(connection, programId.equals(TOKEN_2022_PROGRAM_ID) ? 200_000 : 50_000, [from, dest, source])));
     instructions.push(
       createAssociatedTokenAccountIdempotentInstruction(from, dest, to, mint, programId),
       createTransferCheckedInstruction(source, mint, dest, from, toRawAmount(p.amount, p.decimals), p.decimals, [], programId),
@@ -116,25 +124,68 @@ export async function buildTransfer(p: TransferParams): Promise<VersionedTransac
   return new VersionedTransaction(message);
 }
 
-/** Bevestigen via polling (geen websocket nodig). */
-export async function confirmSignature(signature: string, timeoutMs = 75_000): Promise<void> {
-  const connection = getConnection();
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    const { value } = await connection.getSignatureStatuses([signature], { searchTransactionHistory: false });
-    const status = value[0];
-    if (status?.err) throw new Error('Transactie mislukt op het netwerk.');
-    if (status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized') return;
-    await new Promise((r) => setTimeout(r, 1500));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Vertaalt RPC-fouten naar iets wat een gebruiker begrijpt. */
+export function friendlyError(e: unknown): Error {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (/insufficient (funds|lamports)|0x1\b|InsufficientFunds/i.test(msg)) {
+    return new Error('Onvoldoende saldo voor deze transactie (incl. netwerkkosten).');
   }
-  throw new Error('Geen bevestiging binnen de tijd. Check Solscan of hij toch is gelukt.');
+  if (/blockhash not found|block height exceeded|expired/i.test(msg)) {
+    return new Error('Transactie verlopen. Probeer het opnieuw.');
+  }
+  if (/slippage|0x1771|SlippageToleranceExceeded/i.test(msg)) {
+    return new Error('Koers veranderde te veel tijdens de swap. Probeer opnieuw of verhoog de slippage.');
+  }
+  if (/User rejected|cancel/i.test(msg)) return new Error('Geannuleerd.');
+  return e instanceof Error ? e : new Error(msg);
 }
 
+/**
+ * Verstuurt een ondertekende transactie en blijft hem opnieuw uitzenden tot hij bevestigd is
+ * of de blockhash verloopt. Dit voorkomt "zwevende" transacties bij drukte op het netwerk.
+ */
 export async function sendSigned(tx: VersionedTransaction): Promise<string> {
   const connection = getConnection();
-  const signature = await connection.sendRawTransaction(tx.serialize(), { skipPreflight: false, maxRetries: 3 });
-  await confirmSignature(signature);
-  return signature;
+  const raw = tx.serialize();
+  const blockhash = tx.message.recentBlockhash;
+
+  let signature: string;
+  try {
+    // Eerste keer mét preflight: fouten (te weinig saldo e.d.) komen dan direct terug.
+    signature = await connection.sendRawTransaction(raw, { skipPreflight: false, preflightCommitment: 'confirmed', maxRetries: 0 });
+  } catch (e) {
+    throw friendlyError(e);
+  }
+
+  const started = Date.now();
+  let lastSend = started;
+  let lastBlockhashCheck = started;
+  while (Date.now() - started < 90_000) {
+    await sleep(1200);
+    const { value } = await connection.getSignatureStatuses([signature]);
+    const status = value[0];
+    if (status?.err) throw friendlyError(new Error(JSON.stringify(status.err)));
+    if (status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized') return signature;
+
+    const now = Date.now();
+    if (now - lastSend > 2500) {
+      lastSend = now;
+      connection.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 0 }).catch(() => {});
+    }
+    if (now - lastBlockhashCheck > 8000) {
+      lastBlockhashCheck = now;
+      const valid = await connection.isBlockhashValid(blockhash, { commitment: 'processed' }).catch(() => null);
+      if (valid && valid.value === false) {
+        // Laatste check: misschien is hij nét geland.
+        const final = (await connection.getSignatureStatuses([signature], { searchTransactionHistory: true })).value[0];
+        if (final && !final.err) return signature;
+        throw new Error('Transactie verlopen voordat het netwerk hem oppakte. Er is niets afgeschreven, probeer het opnieuw.');
+      }
+    }
+  }
+  throw new Error('Geen bevestiging binnen de tijd. Check Solscan of hij toch is gelukt.');
 }
 
 const decimalsCache = new Map<string, number>([[SOL_MINT, 9]]);

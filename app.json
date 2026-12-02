@@ -59,7 +59,8 @@
           "color": "#89CFF0"
         }
       ],
-      "react-native-quick-crypto"
+      "react-native-quick-crypto",
+      "expo-image"
     ],
     "scheme": "orbit",
     "backgroundColor": "#000000",

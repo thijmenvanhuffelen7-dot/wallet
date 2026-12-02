@@ -1,6 +1,6 @@
 // SOL-saldo + alle SPL-tokens met prijs in EUR en 24u-verandering.
-import { getAssetsByOwner, imageOf } from '../_shared/helius.ts';
-import { colorFor, eurPerUsd, handler, looksLikeSpam, requireAddress } from '../_shared/http.ts';
+import { assetsOf, imageOf } from '../_shared/helius.ts';
+import { cached, colorFor, eurPerUsd, handler, looksLikeSpam, requireAddress } from '../_shared/http.ts';
 import { multiPrice } from '../_shared/market.ts';
 
 const SOL_MINT = 'So11111111111111111111111111111111111111112';
@@ -24,7 +24,7 @@ type Token = {
 Deno.serve(
   handler(async (body) => {
     const address = requireAddress(body.address);
-    const [das, fx] = await Promise.all([getAssetsByOwner(address, { fungible: true }), eurPerUsd()]);
+    const [das, fx] = await Promise.all([cached(`das:f:${address}`, 3_000, () => assetsOf(address, 'fungible')), eurPerUsd()]);
 
     const fungibles = das.items.filter(
       (a) => (a.interface === 'FungibleToken' || a.interface === 'FungibleAsset') && (a.token_info?.balance ?? 0) > 0,

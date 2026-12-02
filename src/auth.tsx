@@ -5,6 +5,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import type { Transaction, VersionedTransaction } from '@solana/web3.js';
 import { hasPrivy } from './config';
 import { WALLET } from './mock';
+import { clearQueryCache } from './query';
 
 export type AuthUser = { id: string; email?: string; address: string | null };
 
@@ -48,6 +49,7 @@ function DemoAuthProvider({ children }: { children: ReactNode }) {
         return true;
       },
       async logout() {
+        await clearQueryCache();
         setUser(null);
         setPendingEmail(null);
       },

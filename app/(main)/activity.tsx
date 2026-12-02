@@ -2,6 +2,7 @@
 import * as Linking from 'expo-linking';
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useActivity } from '../../src/api/hooks';
+import { useManualRefresh } from '../../src/query';
 import { QueryState } from '../../src/components/ui';
 import { explorerTx } from '../../src/config';
 import { Icon, type IconName } from '../../src/components/Icon';
@@ -23,6 +24,7 @@ function dayLabel(iso: string): string {
 
 export default function ActivityScreen() {
   const query = useActivity();
+  const { refreshing, onRefresh } = useManualRefresh(query.refetch);
   const activity = query.data ?? [];
   const sections = Object.values(
     activity.reduce<Record<string, { title: string; data: Activity[] }>>((acc, a) => {
@@ -37,7 +39,7 @@ export default function ActivityScreen() {
       sections={sections}
       keyExtractor={(a) => a.id}
       contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 120 }}
-      refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.accent} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
       ListEmptyComponent={
         query.isLoading || query.error ? (
           <QueryState loading={query.isLoading} error={query.error} onRetry={() => query.refetch()} />

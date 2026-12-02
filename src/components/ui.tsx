@@ -1,9 +1,8 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { useState as useStateRN } from 'react';
+import { useState as useStateRN, type ReactNode } from 'react';
+import { Image } from 'expo-image';
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -87,8 +86,11 @@ export function TokenIcon({ symbol, color, size = 44, logo }: { symbol: string; 
   if (logo && !failed) {
     return (
       <Image
-        source={{ uri: logo }}
+        source={logo}
         onError={() => setFailed(true)}
+        cachePolicy="memory-disk"
+        recyclingKey={logo}
+        transition={120}
         style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.pill }}
       />
     );
@@ -136,7 +138,7 @@ export function QueryState({ loading, error, onRetry }: { loading?: boolean; err
 /** Banner die laat zien dat de app op mockdata draait. */
 export function DemoBanner() {
   return (
-    <View style={{ marginHorizontal: space.lg, marginBottom: space.sm, padding: space.md, borderRadius: 16, borderWidth: 1, borderColor: colors.border }}>
+    <View style={{ marginBottom: space.sm, padding: space.md, borderRadius: 16, borderWidth: 1, borderColor: colors.border }}>
       <Text style={[type.small, { fontSize: 12 }]}>Demo-modus: voorbeelddata. Vul .env in voor je echte wallet.</Text>
     </View>
   );
