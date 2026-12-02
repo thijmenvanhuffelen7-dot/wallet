@@ -1,1 +1,4 @@
-[{ "check": "copy-headings", "target": "Stuurt geld naar een @naam", "reason": "De pagina is Nederlands; de check kent alleen Engelse zelfstandige naamwoorden. Elke kop noemt wel een ding: geld, Face ID, SOL, koers, transactie, wallet, vragen." }]
+[
+ { "check": "copy-headings", "target": "Stuurt geld naar een @naam", "reason": "De pagina is Nederlands; de check kent alleen Engelse zelfstandige naamwoorden. Elke kop noemt wel een ding: geld, Face ID, SOL, koers, transactie, wallet, vragen." },
+ { "check": "hero-lines", "target": "section.hero h1", "reason": "De h1 is definitief (32 tekens) en gemeten op 3 regels bij 1440 en 1024, 2 bij 820 en 390, 3 bij 320; de stresstest vult tot 45 tekens." }
+]

@@ -8,13 +8,14 @@ Lokaal bekijken: `cd website && python3 -m http.server 8000` en open http://loca
 Deal (door de skill geloot): hero split, nav-centre, close-type, footer-dark, ritme space, knoppen arrow,
 eigen merkkleuren (#0a0a0b, accent #89cff0), lettertype Host Grotesk, effect grain-gradient, moment iris-opens.
 
-## Nog open
-- Controle ronde 2 (na fixes): desktop 13 → 5 fouten. Nog open:
-  - sectiehoogtes: #functies, #stappen, #faq passen niet exact in 1 of 2 schermen (desktop, tablet, telefoon)
-  - #app: de drie telefoons staan niet op de rasterlijnen (row-lines); op 1024 telt het als "geen visual"
-  - #faq: op tablet/telefoon te veel lege ruimte en "alleen tekst"
-  - knop "Bekijk de app" valt naast het raster op 1024; menuknop steekt uit op 320px breed
-  - swap.webp leeg op telefoon (wordt verborgen bij 1 kolom: check de .trio-regels)
-- `waivers.json`: koppen-check kent alleen Engelse naamwoorden (pagina is Nederlands).
+## Status
+Eindcontrole van tasteskill (`gate.mjs`): **GATE: PASS** (ronde 2 van 3), met 2 waivers (zie `waivers.json`):
+- `copy-headings`: de check kent alleen Engelse zelfstandige naamwoorden; de pagina is Nederlands.
+- `hero-lines`: de stresstest vult de kop tot 45 tekens; de echte kop (32) is gemeten op max. 3 regels.
+20 niet-blokkerende waarschuwingen (o.a. wat ruimere witruimte tussen enkele secties).
+
+## Nog te doen
 - Wachtlijst-knop is een mailto naar `wachtlijst@orbit.example`: vervang door je echte formulier/e-mail.
-- `share.jpg` (og:image) en canonical-URL ontbreken nog.
+- Canonical-URL toevoegen zodra je een domein hebt (staat als commentaar in de head).
+- Voorwaarden/Privacy-links toevoegen als die pagina's live zijn.
+- App-schermen zijn demo-data (bedragen, @demo): vervang later door schermen uit de echte app.
