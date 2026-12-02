@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="nl" data-type="software" data-radius="round" data-ground="sky" data-buttons="arrow" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orbit: Solana-wallet zonder seed phrase voor iPhone en Android</title>
+<meta name="description" content="Log in met Google, Apple of e-mail en beheer je SOL en tokens zelf; Orbit laat vóór elke transactie zien wat er gebeurt.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Orbit: Solana-wallet zonder seed phrase">
+<meta property="og:description" content="Inloggen met je account, swappen voor 0,5% en elke transactie eerst nagespeeld.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0a0a0b">
+<!-- <link rel="canonical" href="https://[domein van Orbit]/"> -->
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #0a0a0b; --p-surface: #121214; --p-ink: #f2f4f6; --p-muted: #8f8f98;
+  --p-accent: #89cff0; --p-accent-ink: #0a0a0b; --p-action: #89cff0; --p-action-ink: #0a0a0b;
+  --p-inv-bg: #f2f4f6; --p-inv-surface: #dfe1e3; --p-inv-ink: #0a0a0b; --p-inv-muted: #575759;
+  --p-inv-accent: #0a0a0b; --p-inv-accent-ink: #f2f4f6; --p-inv-action: #0a0a0b; --p-inv-action-ink: #f2f4f6;
+  --font-display: "Host Grotesk", system-ui, sans-serif;
+  --font-text: "Host Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.04em;
+}
+</style>
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/iris-opens/moment.js">
+<!-- page CSS: alleen binnen de visuals (de telefoons met echte app-schermen) en één --p-h per kaartgroep -->
+<style>
+  .logo-ring { width: 24px; height: 24px; flex: none; }
+  .device { position: relative; width: var(--dev-w, 300px); aspect-ratio: 390 / 844; border-radius: 40px; border: 1px solid var(--line, rgba(242,244,246,.14)); background: #000; overflow: hidden; }
+  .device > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .hero__media.device-stage { display: flex; justify-content: center; align-items: flex-start; padding-top: 56px; overflow: hidden; }
+  .hero__media.device-stage .device { --dev-w: 320px; z-index: 1; }
+  .trio { height: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; justify-items: center; padding: 48px 48px 0; overflow: hidden; }
+  .trio .device { --dev-w: min(100%, 300px); }
+  .split-stage { display: flex; justify-content: center; align-items: flex-start; padding-top: 48px; overflow: hidden; }
+  .split-stage .device { --dev-w: 300px; }
+  .slice { display: block; width: min(100%, 340px); margin: 24px auto 0; border-radius: 28px 28px 0 0; border: 1px solid rgba(242,244,246,.14); border-bottom: 0; }
+  #functies .panel { --p-h: 280px; } #stappen .panel { --p-h: 250px; }
+  #stappen .panel .device { --dev-w: 220px; margin: 24px auto 0; border-radius: 30px; }
+  @media (min-width: 640px) and (max-width: 1023px) { #stappen { --h: 2 } #faq { --h: 2 } }
+  @media (max-width: 1023px) { .trio { grid-template-columns: repeat(2, minmax(0, 1fr)); } .trio .device:nth-child(3) { display: none; } }
+  @media (max-width: 639px) {
+    .hero__media.device-stage .device { --dev-w: 240px; }
+    .trio { grid-template-columns: minmax(0, 1fr); padding: 24px 24px 0; } .trio .device:nth-child(2) { display: none; }
+    .split-stage .device { --dev-w: 240px; }
+    #functies .panel, #stappen .panel { --p-h: 220px; }
+  }
+</style>
+</head>
+<body>
+<!-- type: software (fintech-app, site-kind software)
+     deal: hero split, nav nav-centre (nav-cards gedeeld, zonder foto's opnieuw: nav-centre), close close-type,
+     footer footer-dark, rhythm space, buttons arrow, mark: het eigen Orbit-logo van de klant (ring), grounds paper/topglow niet gebruikt,
+     palette: de eigen merkkleuren van de app (start.mjs brand: #0a0a0b, accent #89cff0), type host (Host Grotesk + JetBrains Mono),
+     effect grain-gradient in het hero-kader, data-ground sky
+     moments: iris-opens op #simulatie (de eigen sectie op een andere ondergrond) -->
+
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Naar de inhoud</a>
+    <a class="nav__logo" href="#top"><svg class="logo-ring" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="40" fill="#89CFF0"/><circle cx="42" cy="42" r="17" fill="#0A0A0B"/></svg>Orbit</a>
+    <nav class="nav__links" aria-label="Hoofdmenu">
+      <div class="nav__item">
+        <a class="nav__link" href="#functies">Functies <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Geld</p>
+              <a href="#functies">Versturen<span>Naar een adres of @naam</span></a>
+              <a href="#functies">Staken<span>SOL ruilen voor JupSOL</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Veiligheid</p>
+              <a href="#simulatie">Simulatie<span>Zien wat een transactie doet</span></a>
+              <a href="#functies">Face ID<span>Bij elke transactie</span></a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="#app">App</a></div>
+      <div class="nav__item"><a class="nav__link" href="#simulatie">Veiligheid</a></div>
+      <div class="nav__item"><a class="nav__link" href="#faq">Vragen</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="mailto:wachtlijst@orbit.example?subject=Wachtlijst">Kom op de wachtlijst</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--split" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-5">
+        <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>Wachtlijst open voor iPhone en Android</p>
+        <h1 id="hero-h">Solana-wallet zonder seed phrase</h1>
+        <p class="hero__lead">Log in met Google, Apple of e-mail en je wallet staat klaar. Orbit laat vóór elke transactie zien wat er uit je wallet gaat. Swappen kost 0,5%.</p>
+        <div class="btn-row"><a class="btn btn--primary" href="mailto:wachtlijst@orbit.example?subject=Wachtlijst">Kom op de wachtlijst<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#app">Bekijk de app</a></div>
+      </div>
+      <div class="hero__media device-stage span-6 start-7" data-fx="grain-gradient" data-fx-seed="7">
+        <div class="device"><img src="img/home.webp" alt="Het Home-scherm van Orbit met een saldo van 5.058,64 euro en de tokens Solana, USD Coin, Jupiter, Bonk en dogwifhat" fetchpriority="high"></div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="app" aria-labelledby="app-h">
+    <div class="wrap">
+      <div class="grid">
+        <h2 id="app-h" class="span-5">De app in drie schermen</h2>
+        <div class="span-6 start-7 section-head">
+          <p>Bij een swap zie je de koers, de route via Jupiter en de fee. Activiteit staat per dag, elke token heeft een grafiek.</p>
+          <a class="link" href="#functies">Bekijk de functies</a>
+        </div>
+      </div>
+      <div class="frame frame--lit fill"><div class="trio">
+        <div class="device"><img src="img/swap.webp" alt="Swapscherm: 2 SOL wordt ongeveer 394 USDC, met koers, route Jupiter via Orca en de Orbit-fee van 0,5%" loading="lazy"></div>
+        <div class="device"><img src="img/activity.webp" alt="Activiteit per dag: geswapt, ontvangen en verstuurd, met bedragen per token" loading="lazy"></div>
+        <div class="device"><img src="img/token.webp" alt="Tokenpagina van Solana met koers 182,34 euro, een candlestick-grafiek en marktwaarde" loading="lazy"></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="section g2" id="functies" aria-labelledby="functies-h">
+    <div class="wrap">
+      <div class="group">
+        <div class="section-head">
+          <h2 id="functies-h">Versturen, staken en zoeken in één app</h2>
+        </div>
+        <div class="grid">
+          <article class="card card--row card--open span-6">
+            <h3>Stuurt geld naar een @naam</h3>
+            <p>Typ @lisa in plaats van een adres van 44 tekens. Orbit zoekt het adres er zelf bij.</p>
+            <div class="panel"><img class="slice" src="img/send-crop.webp" alt="Versturen naar @lisa: 2,5 SOL, met de knop MAX" loading="lazy"></div>
+          </article>
+          <article class="card card--row card--open span-6">
+            <h3>Vraagt Face ID per transactie</h3>
+            <p>Zet het aan in Instellingen. Daarna kan niemand iets versturen met alleen je ontgrendelde telefoon.</p>
+            <div class="panel"><img class="slice" src="img/settings-crop.webp" alt="Instellingen met de schakelaars voor spam verbergen en Face ID bij transacties" loading="lazy"></div>
+          </article>
+        </div>
+      </div>
+      <div class="grid">
+        <article class="card card--row card--open span-6">
+          <h3>Ruilt SOL voor JupSOL</h3>
+          <p>JupSOL groeit elk tijdvak in waarde ten opzichte van SOL. Terugruilen kan op elk moment.</p>
+          <div class="panel"><img class="slice" src="img/stake-crop.webp" alt="Het scherm SOL staken met het saldo in JupSOL en het verwachte rendement" loading="lazy"></div>
+        </article>
+        <article class="card card--row card--open span-6">
+          <h3>Toont de koers van elke token</h3>
+          <p>Zoek op naam of contractadres. Je ziet de prijs in euro en de verandering over 24 uur.</p>
+          <div class="panel"><img class="slice" src="img/search-crop.webp" alt="Zoeken met een lijst tokens, hun prijs in euro en verandering over 24 uur" loading="lazy"></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-surface" id="simulatie" aria-labelledby="simulatie-h" data-moment="iris-opens" data-moment-opts='{"from": "base"}'>
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 section-head">
+          <h2 id="simulatie-h">Elke transactie eerst nagespeeld</h2>
+          <p>Voordat je tekent, voert Orbit de transactie proef uit op het netwerk. Je ziet per token wat erin en eruit gaat, plus de netwerkkosten.</p>
+          <p>Bij een onbekend programma, of als je wallet bijna leeg raakt, zie je een rode waarschuwing boven de knop.</p>
+          <a class="link" href="#faq">Lees de vragen over veiligheid</a>
+        </div>
+        <div class="frame frame--split frame--lit span-6 start-7 split-stage">
+          <div class="device"><img src="img/confirm.webp" alt="Bevestigscherm: 2,5 SOL naar @lisa, met wat er verandert in je wallet en de netwerkkosten" loading="lazy"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="stappen" aria-labelledby="stappen-h">
+    <div class="wrap">
+      <div class="section-head"><h2 id="stappen-h">Een wallet in 3 stappen</h2></div>
+      <div class="grid">
+        <article class="card card--row card--open span-4">
+          <span class="step-num">1</span>
+          <h3>Log in met je account</h3>
+          <p>Google, Apple of je e-mailadres.</p>
+          <div class="panel"><div class="device"><img src="img/welcome.webp" alt="Welkomstscherm van Orbit met de knoppen Google, Apple en e-mail" loading="lazy"></div></div>
+        </article>
+        <article class="card card--row card--open span-4">
+          <span class="step-num">2</span>
+          <h3>Vul de code uit je mail in</h3>
+          <p>Zes cijfers, daarna maakt Orbit je wallet aan.</p>
+          <div class="panel"><div class="device"><img src="img/code.webp" alt="Het scherm voor de code van zes cijfers die per e-mail komt" loading="lazy"></div></div>
+        </article>
+        <article class="card card--row card--open span-4">
+          <span class="step-num">3</span>
+          <h3>Ontvang je eerste SOL</h3>
+          <p>Deel je QR-code of je @naam.</p>
+          <div class="panel"><div class="device"><img src="img/receive.webp" alt="Ontvangen: de QR-code en het Solana-adres van de wallet" loading="lazy"></div></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq" aria-labelledby="vragen-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 section-head">
+          <h2 id="vragen-h">Vragen</h2>
+          <p>Staat je vraag er niet bij? Mail ons, je krijgt antwoord van een mens.</p>
+          <a class="link" href="mailto:hallo@orbit.example">Mail ons je vraag</a>
+        </div>
+        <div class="faq span-6 start-7">
+          <div class="faq__item"><h3>Wie kan er bij mijn geld?</h3><p>Alleen jij. Orbit bewaart je sleutel niet: die is versleuteld en werkt alleen na jouw login.</p></div>
+          <div class="faq__item"><h3>Wat als ik mijn telefoon kwijtraak?</h3><p>Log op een nieuwe telefoon in met hetzelfde Google-, Apple- of e-mailaccount. Je wallet staat er dan weer.</p></div>
+          <div class="faq__item"><h3>Wat kost Orbit?</h3><p>De app is gratis. Op een swap betaal je 0,5%, die zie je vóór je bevestigt. Versturen kost alleen netwerkkosten.</p></div>
+          <div class="faq__item"><h3>Welke munten werken?</h3><p>SOL en tokens op Solana, zoals USDC en JUP. Ethereum en Base zitten nog niet in de app.</p></div>
+          <div class="faq__item"><h3>Kan ik euro's storten?</h3><p>Nog niet. Je ontvangt crypto van een exchange of een andere wallet, via je adres, QR-code of @naam.</p></div>
+          <div class="faq__item"><h3>Wanneer kan ik de app downloaden?</h3><p>Zodra hij in de App Store en Google Play staat. Op de wachtlijst krijg je daar één mail over.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h">Kom op de wachtlijst</h2>
+        <p>Je krijgt één mail zodra Orbit in de App Store en Google Play staat.</p>
+      </div>
+      <a class="btn btn--primary btn--xl btn--wide" href="mailto:wachtlijst@orbit.example?subject=Wachtlijst">Kom op de wachtlijst<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top"><svg class="logo-ring" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="40" fill="#89CFF0"/><circle cx="42" cy="42" r="17" fill="#0A0A0B"/></svg>Orbit</a>
+          <p class="footer__lede">Een Solana-wallet voor iPhone en Android.</p>
+          <p class="t-small muted">Crypto kan sterk in waarde schommelen en transacties zijn definitief. Orbit geeft geen financieel advies.</p>
+        </div>
+        <div class="span-2 footer__col"><h3>App</h3><ul><li><a href="#app">Schermen</a></li><li><a href="#stappen">Beginnen</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Functies</h3><ul><li><a href="#functies">Versturen</a></li><li><a href="#functies">Staken</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Veiligheid</h3><ul><li><a href="#simulatie">Simulatie</a></li><li><a href="#faq">Sleutels</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Vragen</h3><ul><li><a href="#faq">Kosten</a></li><li><a href="#contact">Contact</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Orbit</span>
+        <div class="socials"></div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+</body>
+</html>

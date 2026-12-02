@@ -1,0 +1,1 @@
+[{ "check": "copy-headings", "target": "Stuurt geld naar een @naam", "reason": "De pagina is Nederlands; de check kent alleen Engelse zelfstandige naamwoorden. Elke kop noemt wel een ding: geld, Face ID, SOL, koers, transactie, wallet, vragen." }]
