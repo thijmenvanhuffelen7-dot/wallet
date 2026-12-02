@@ -9,7 +9,12 @@ Deal (door de skill geloot): hero split, nav-centre, close-type, footer-dark, ri
 eigen merkkleuren (#0a0a0b, accent #89cff0), lettertype Host Grotesk, effect grain-gradient, moment iris-opens.
 
 ## Nog open
-- Laatste tasteskill-controle ("gate") is niet afgerond; ronde 1 gaf o.a. sectiehoogtes op tablet (820/768).
+- Controle ronde 2 (na fixes): desktop 13 → 5 fouten. Nog open:
+  - sectiehoogtes: #functies, #stappen, #faq passen niet exact in 1 of 2 schermen (desktop, tablet, telefoon)
+  - #app: de drie telefoons staan niet op de rasterlijnen (row-lines); op 1024 telt het als "geen visual"
+  - #faq: op tablet/telefoon te veel lege ruimte en "alleen tekst"
+  - knop "Bekijk de app" valt naast het raster op 1024; menuknop steekt uit op 320px breed
+  - swap.webp leeg op telefoon (wordt verborgen bij 1 kolom: check de .trio-regels)
 - `waivers.json`: koppen-check kent alleen Engelse naamwoorden (pagina is Nederlands).
 - Wachtlijst-knop is een mailto naar `wachtlijst@orbit.example`: vervang door je echte formulier/e-mail.
 - `share.jpg` (og:image) en canonical-URL ontbreken nog.
