@@ -27,7 +27,9 @@ const theme = {
 /** Geeft niet-React code (backend.ts) toegang tot het Privy access token. */
 function BackendBridge({ children }: { children: ReactNode }) {
   const { getAccessToken } = useAuth();
-  useEffect(() => setAccessTokenGetter(getAccessToken), [getAccessToken]);
+  // Bewust tijdens render (niet in useEffect): effects van kinderen (profiel, push) draaien vóór die van de
+  // ouder, waardoor hun eerste verzoeken anders zonder token vertrokken en faalden met "Niet ingelogd".
+  setAccessTokenGetter(getAccessToken);
   return <>{children}</>;
 }
 

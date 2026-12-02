@@ -4,7 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useNfts, usePortfolio } from '../../src/api/hooks';
 import { useAddress } from '../../src/auth';
 import { Icon } from '../../src/components/Icon';
@@ -146,7 +146,7 @@ export default function Home() {
       style={{ flex: 1 }}
       initialNumToRender={12}
       windowSize={7}
-      removeClippedSubviews
+      removeClippedSubviews={Platform.OS === 'android'}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
     />
   );

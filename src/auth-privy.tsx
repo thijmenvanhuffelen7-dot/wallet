@@ -8,7 +8,7 @@ import {
 } from '@privy-io/expo';
 import type { Transaction, VersionedTransaction } from '@solana/web3.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AuthContext, type AuthState, type AuthUser } from './auth';
+import { AuthContext, type AuthState } from './auth';
 import { config } from './config';
 import { clearQueryCache } from './query';
 
@@ -71,48 +71,53 @@ function Bridge({ children }: { children: ReactNode }) {
         ? 'error'
         : 'creating';
 
-  const authUser: AuthUser | null = user
-    ? { id: user.id, email: emailOf(user as unknown as { linked_accounts?: LinkedAccount[] }), address: wallet?.address ?? null }
-    : null;
+  const userEmail = user ? emailOf(user as unknown as { linked_accounts?: LinkedAccount[] }) : undefined;
+  const walletAddress = wallet?.address ?? null;
+  const solanaError = solana.status === 'error' ? solana.error : undefined;
+
+  // Privy-hooks geven elke render nieuwe objecten terug. Via refs gebruiken we altijd de nieuwste versie,
+  // zonder dat de context (en dus de hele app) bij elke render opnieuw rendert.
+  const latest = useRef({ oauth, email, logout, getAccessToken, wallet, createWallet });
+  latest.current = { oauth, email, logout, getAccessToken, wallet, createWallet };
 
   const value = useMemo<AuthState>(
     () => ({
       ready: isReady,
-      user: authUser,
+      user: user ? { id: user.id, email: userEmail, address: walletAddress } : null,
       walletStatus,
-      walletError: walletError ?? (solana.status === 'error' ? solana.error : undefined),
+      walletError: walletError ?? solanaError,
       pendingEmail,
       async loginWithProvider(provider) {
-        await oauth.login({ provider });
+        await latest.current.oauth.login({ provider });
       },
       async sendEmailCode(addr) {
-        await email.sendCode({ email: addr });
+        await latest.current.email.sendCode({ email: addr });
         setPendingEmail(addr);
       },
       async verifyEmailCode(code) {
         try {
-          const u = await email.loginWithCode({ code, email: pendingEmail ?? undefined });
+          const u = await latest.current.email.loginWithCode({ code, email: pendingEmail ?? undefined });
           return !!u;
         } catch {
           return false;
         }
       },
       async logout() {
-        await logout();
+        await latest.current.logout();
         await clearQueryCache();
         setPendingEmail(null);
       },
-      getAccessToken,
+      getAccessToken: () => latest.current.getAccessToken(),
       async signTransaction<T extends Transaction | VersionedTransaction>(tx: T): Promise<T> {
-        if (!wallet) throw new Error('Je wallet is nog niet klaar. Probeer het zo opnieuw.');
-        const provider = await wallet.getProvider();
+        const w = latest.current.wallet;
+        if (!w) throw new Error('Je wallet is nog niet klaar. Probeer het zo opnieuw.');
+        const provider = await w.getProvider();
         const { signedTransaction } = await provider.request({ method: 'signTransaction', params: { transaction: tx } });
         return signedTransaction as T;
       },
-      retryWallet: createWallet,
+      retryWallet: () => latest.current.createWallet(),
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isReady, user, wallet, walletStatus, walletError, pendingEmail, solana.status],
+    [isReady, user?.id, userEmail, walletAddress, walletStatus, walletError, solanaError, pendingEmail],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

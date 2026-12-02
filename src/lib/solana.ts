@@ -15,7 +15,7 @@ import {
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
 } from '@solana/spl-token';
-import { baseHeaders, functionsUrl } from './backend';
+import { baseHeaders, fetchWithTimeout, functionsUrl } from './backend';
 
 export const LAMPORTS_PER_SOL = 1_000_000_000;
 export const SOL_MINT = 'So11111111111111111111111111111111111111112';
@@ -32,6 +32,7 @@ export function getConnection(): Connection {
       // Geen websockets via de proxy; bevestigen gebeurt met polling (zie sendSigned).
       wsEndpoint: 'wss://invalid.localhost',
       disableRetryOnRateLimit: false,
+      fetch: (url, init) => fetchWithTimeout(url, init as RequestInit, 20_000),
     });
   }
   return _connection;
@@ -164,8 +165,12 @@ export async function sendSigned(tx: VersionedTransaction): Promise<string> {
   let lastBlockhashCheck = started;
   while (Date.now() - started < 90_000) {
     await sleep(1200);
-    const { value } = await connection.getSignatureStatuses([signature]);
-    const status = value[0];
+    let status;
+    try {
+      status = (await connection.getSignatureStatuses([signature])).value[0];
+    } catch {
+      continue; // tijdelijke netwerkfout: gewoon opnieuw proberen
+    }
     if (status?.err) throw friendlyError(new Error(JSON.stringify(status.err)));
     if (status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized') return signature;
 
@@ -179,13 +184,13 @@ export async function sendSigned(tx: VersionedTransaction): Promise<string> {
       const valid = await connection.isBlockhashValid(blockhash, { commitment: 'processed' }).catch(() => null);
       if (valid && valid.value === false) {
         // Laatste check: misschien is hij nét geland.
-        const final = (await connection.getSignatureStatuses([signature], { searchTransactionHistory: true })).value[0];
+        const final = (await connection.getSignatureStatuses([signature], { searchTransactionHistory: true }).catch(() => null))?.value[0];
         if (final && !final.err) return signature;
         throw new Error('Transactie verlopen voordat het netwerk hem oppakte. Er is niets afgeschreven, probeer het opnieuw.');
       }
     }
   }
-  throw new Error('Geen bevestiging binnen de tijd. Check Solscan of hij toch is gelukt.');
+  throw new Error(`Geen bevestiging binnen de tijd. Check Solscan of hij toch is gelukt (${signature.slice(0, 8)}…).`);
 }
 
 const decimalsCache = new Map<string, number>([[SOL_MINT, 9]]);

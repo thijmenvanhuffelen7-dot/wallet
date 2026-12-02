@@ -48,11 +48,11 @@ export async function simulate(tx: VersionedTransaction, owner: string): Promise
   const message = tx.message;
 
   // Lookup tables resolven (Jupiter gebruikt ze) zodat we alle accounts kennen.
-  const lookups: AddressLookupTableAccount[] = [];
-  for (const lookup of message.addressTableLookups) {
-    const res = await connection.getAddressLookupTable(lookup.accountKey);
-    if (res.value) lookups.push(res.value);
-  }
+  const lookups: AddressLookupTableAccount[] = (
+    await Promise.all(message.addressTableLookups.map((l) => connection.getAddressLookupTable(l.accountKey)))
+  )
+    .map((r) => r.value)
+    .filter((v): v is AddressLookupTableAccount => !!v);
   const keys = message.getAccountKeys({ addressLookupTableAccounts: lookups });
   const allKeys: PublicKey[] = [];
   for (let i = 0; i < keys.length; i++) {

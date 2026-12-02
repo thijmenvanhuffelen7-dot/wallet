@@ -9,6 +9,25 @@ export function setAccessTokenGetter(fn: TokenGetter) {
   getToken = fn;
 }
 
+/** fetch met timeout: voorkomt eindeloos laden bij een hangende verbinding. */
+export async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit = {}, ms = 20_000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  const outer = init.signal;
+  if (outer) {
+    if (outer.aborted) controller.abort();
+    else outer.addEventListener('abort', () => controller.abort(), { once: true });
+  }
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (e) {
+    if (controller.signal.aborted && !outer?.aborted) throw new Error('Geen verbinding (time-out). Probeer het opnieuw.');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function functionsUrl(name: string): string {
   return `${config.supabaseUrl}/functions/v1/${name}`;
 }
@@ -37,7 +56,7 @@ export async function callFn<T>(name: string, body: Record<string, unknown>, opt
     if (!token) throw new BackendError('Niet ingelogd', 401);
     headers['x-privy-token'] = token;
   }
-  const res = await fetch(functionsUrl(name), { method: 'POST', headers, body: JSON.stringify(body) });
+  const res = await fetchWithTimeout(functionsUrl(name), { method: 'POST', headers, body: JSON.stringify(body) });
   const text = await res.text();
   let json: unknown = null;
   try {

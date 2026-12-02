@@ -4,6 +4,7 @@ import { getAssociatedTokenAddressSync, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID 
 import { PublicKey, VersionedTransaction } from '@solana/web3.js';
 import { Buffer } from 'buffer';
 import { config } from '../config';
+import { fetchWithTimeout } from './backend';
 import { getConnection } from './solana';
 
 export type JupiterQuote = {
@@ -64,7 +65,7 @@ export async function getQuote(params: {
     swapMode: 'ExactIn',
   });
   if (feeAccount) qs.set('platformFeeBps', String(config.platformFeeBps));
-  const res = await fetch(`${config.jupiterBaseUrl}/quote?${qs}`, { signal: params.signal });
+  const res = await fetchWithTimeout(`${config.jupiterBaseUrl}/quote?${qs}`, { signal: params.signal }, 15_000);
   const json = await res.json();
   if (!res.ok || json.error) {
     const msg = String(json.error ?? json.errorCode ?? `Jupiter-fout (${res.status})`);
@@ -75,7 +76,7 @@ export async function getQuote(params: {
 }
 
 export async function buildSwapTransaction(q: QuoteResult, userPublicKey: string): Promise<VersionedTransaction> {
-  const res = await fetch(`${config.jupiterBaseUrl}/swap`, {
+  const res = await fetchWithTimeout(`${config.jupiterBaseUrl}/swap`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

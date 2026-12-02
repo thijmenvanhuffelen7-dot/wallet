@@ -56,8 +56,8 @@ export function useMarketToken(mint: string | undefined) {
 
 export function useCandles(mint: string | undefined, range: Range, fallbackPrice?: number) {
   return useQuery({
-    queryKey: ['market', 'candles', mint, range],
-    enabled: !!mint,
+    queryKey: ['market', 'candles', mint, range, hasBackend ? null : fallbackPrice],
+    enabled: !!mint && (hasBackend || !!fallbackPrice),
     staleTime: range === 'LIVE' ? 10_000 : 60_000,
     refetchInterval: range === 'LIVE' ? 15_000 : false,
     queryFn: async (): Promise<Candle[]> =>
