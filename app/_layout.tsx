@@ -15,6 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../src/auth';
 import { setAccessTokenGetter } from '../src/lib/backend';
 import { persistOptions, queryClient } from '../src/query';
+import { Sentry } from '../src/sentry';
 import { SendProvider } from '../src/send';
 import { SettingsProvider, useSettings } from '../src/settings';
 import { colors } from '../src/theme';
@@ -40,6 +41,7 @@ function AppStack() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="login" />
+      <Stack.Screen name="terms" options={{ gestureEnabled: false, animation: 'fade' }} />
       <Stack.Screen name="(main)" options={{ animation: 'fade' }} />
       <Stack.Screen
         name="token/[mint]"
@@ -58,7 +60,7 @@ function AppStack() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold });
 
   if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
@@ -84,3 +86,6 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+// Sentry.wrap vangt ook crashes in de render-boom op (no-op als Sentry uit staat).
+export default Sentry.wrap(RootLayout);

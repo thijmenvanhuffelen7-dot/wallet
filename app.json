@@ -60,7 +60,8 @@
         }
       ],
       "react-native-quick-crypto",
-      "expo-image"
+      "expo-image",
+      "@sentry/react-native"
     ],
     "scheme": "orbit",
     "backgroundColor": "#000000",

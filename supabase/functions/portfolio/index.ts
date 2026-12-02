@@ -2,6 +2,7 @@
 import { assetsOf, imageOf } from '../_shared/helius.ts';
 import { cached, colorFor, eurPerUsd, handler, looksLikeSpam, requireAddress } from '../_shared/http.ts';
 import { multiPrice } from '../_shared/market.ts';
+import { guard } from '../_shared/guard.ts';
 
 const SOL_MINT = 'So11111111111111111111111111111111111111112';
 const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
@@ -22,7 +23,8 @@ type Token = {
 };
 
 Deno.serve(
-  handler(async (body) => {
+  handler(async (body, req) => {
+    await guard(req, 'portfolio', 30);
     const address = requireAddress(body.address);
     const [das, fx] = await Promise.all([cached(`das:f:${address}`, 3_000, () => assetsOf(address, 'fungible')), eurPerUsd()]);
 

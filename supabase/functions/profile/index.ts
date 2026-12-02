@@ -2,7 +2,8 @@
 import { db } from '../_shared/db.ts';
 import { env, fetchJson, handler, HttpError, requireAddress } from '../_shared/http.ts';
 import { apiBase } from '../_shared/helius.ts';
-import { requireUser, solanaAddressOf } from '../_shared/privy.ts';
+import { enforceRateLimit, guard } from '../_shared/guard.ts';
+import { solanaAddressOf } from '../_shared/privy.ts';
 
 const RESERVED = new Set(['orbit', 'admin', 'support', 'help', 'phantom', 'solana', 'official', 'team', 'wallet']);
 
@@ -45,9 +46,25 @@ async function watchAddress(address: string) {
   });
 }
 
+/** Haalt een adres weer uit de Helius-webhook (bij account verwijderen). */
+async function unwatchAddress(address: string) {
+  const id = Deno.env.get('HELIUS_WEBHOOK_ID');
+  if (!id) return;
+  const url = `${apiBase()}/v0/webhooks/${id}?api-key=${env('HELIUS_API_KEY')}`;
+  const hook = await fetchJson<{ webhookURL: string; transactionTypes: string[]; accountAddresses: string[]; webhookType: string; authHeader?: string }>(url);
+  if (!hook.accountAddresses.includes(address)) return;
+  await fetchJson(url, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...hook, accountAddresses: hook.accountAddresses.filter((a) => a !== address) }),
+  });
+}
+
 Deno.serve(
   handler(async (body, req) => {
     const action = String(body.action ?? '');
+    // Login verplicht voor alles (ook @naam opzoeken: alleen ingelogde gebruikers versturen geld).
+    const guardedUser = await guard(req, 'profile', 40);
 
     if (action === 'resolve') {
       const username = String(body.username ?? '').replace(/^@/, '').toLowerCase();
@@ -56,7 +73,8 @@ Deno.serve(
       return { address: (data as { address?: string } | null)?.address ?? null };
     }
 
-    const userId = await requireUser(req);
+    if (!guardedUser) throw new HttpError(401, 'Niet ingelogd');
+    const userId = guardedUser;
 
     switch (action) {
       case 'me': {
@@ -116,6 +134,42 @@ Deno.serve(
           .upsert({ token, privy_user_id: userId, address, updated_at: new Date().toISOString() });
         if (error) throw new HttpError(500, error.message);
         await watchAddress(address).catch((e) => console.error('watchAddress', e));
+        return { ok: true };
+      }
+
+      case 'acceptTerms': {
+        const version = String(body.version ?? '').slice(0, 20);
+        if (!version) throw new HttpError(400, 'Versie ontbreekt');
+        await ensureProfile(userId);
+        const { error } = await db()
+          .from('profiles')
+          .update({ terms_version: version, terms_accepted_at: new Date().toISOString() })
+          .eq('privy_user_id', userId);
+        if (error) throw new HttpError(500, error.message);
+        return { ok: true };
+      }
+
+      case 'deleteAccount': {
+        // Verplicht door Apple (5.1.1(v)). Verwijdert al onze data én het Privy-account.
+        // LET OP: daarmee is ook de embedded wallet weg. De app waarschuwt hier dubbel voor.
+        if (body.confirm !== 'VERWIJDER') throw new HttpError(400, 'Bevestiging ontbreekt');
+        await enforceRateLimit(`delete:${userId}`, 3, 3600);
+        const address = await solanaAddressOf(userId).catch(() => null);
+        await db().from('push_tokens').delete().eq('privy_user_id', userId);
+        await db().from('contacts').delete().eq('owner_id', userId);
+        await db().from('profiles').delete().eq('privy_user_id', userId);
+        if (address) await unwatchAddress(address).catch((e) => console.error('unwatchAddress', e));
+
+        // Privy server-API: gebruiker verwijderen. (Controleer bij livegang de actuele endpoint in de Privy-docs.)
+        const appId = env('PRIVY_APP_ID');
+        const res = await fetch(`https://auth.privy.io/api/v1/users/${encodeURIComponent(userId)}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Basic ${btoa(`${appId}:${env('PRIVY_APP_SECRET')}`)}`, 'privy-app-id': appId },
+        });
+        if (!res.ok && res.status !== 404) {
+          console.error('Privy delete', res.status, await res.text());
+          throw new HttpError(502, 'Je gegevens zijn verwijderd, maar het login-account niet. Mail support.');
+        }
         return { ok: true };
       }
 

@@ -60,7 +60,8 @@ export default function Welcome() {
         <Button label="Doorgaan met Apple" variant="secondary" loading={busy === 'apple'} onPress={() => login('apple')} />
         <Button label="Doorgaan met e-mail" variant="outline" onPress={() => router.push('/login')} />
         <Text style={[type.small, { textAlign: 'center', marginTop: space.sm, fontSize: 12 }]}>
-          Je wallet wordt automatisch aangemaakt. Jij beheert je eigen geld.
+          Je wallet wordt automatisch aangemaakt. Jij beheert je eigen geld. Na het inloggen lees en accepteer je de
+          voorwaarden.
         </Text>
       </View>
     </SafeAreaView>

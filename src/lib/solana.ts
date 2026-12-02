@@ -15,7 +15,7 @@ import {
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
 } from '@solana/spl-token';
-import { baseHeaders, fetchWithTimeout, functionsUrl } from './backend';
+import { baseHeaders, currentToken, fetchWithTimeout, functionsUrl } from './backend';
 
 export const LAMPORTS_PER_SOL = 1_000_000_000;
 export const SOL_MINT = 'So11111111111111111111111111111111111111112';
@@ -32,7 +32,14 @@ export function getConnection(): Connection {
       // Geen websockets via de proxy; bevestigen gebeurt met polling (zie sendSigned).
       wsEndpoint: 'wss://invalid.localhost',
       disableRetryOnRateLimit: false,
-      fetch: (url, init) => fetchWithTimeout(url, init as RequestInit, 20_000),
+      // Login-token per verzoek meesturen (de RPC-proxy eist het).
+      fetch: async (url, init) => {
+        const token = await currentToken();
+        const req = init as RequestInit;
+        const headers = new Headers(req.headers as HeadersInit);
+        if (token) headers.set('x-privy-token', token);
+        return fetchWithTimeout(url, { ...req, headers }, 20_000);
+      },
     });
   }
   return _connection;

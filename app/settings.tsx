@@ -89,6 +89,11 @@ export default function Settings() {
 
         <Text style={type.label}>Over</Text>
         <Card style={styles.group}>
+          {!!config.termsUrl && <Item label="Gebruiksvoorwaarden" onPress={() => Linking.openURL(config.termsUrl)} />}
+          {!!config.privacyUrl && <Item label="Privacyverklaring" onPress={() => Linking.openURL(config.privacyUrl)} />}
+          {!!config.supportEmail && (
+            <Item label="Contact & support" value={config.supportEmail} onPress={() => Linking.openURL(`mailto:${config.supportEmail}`)} />
+          )}
           <Item label="Netwerk" value={config.cluster === 'devnet' ? 'Devnet' : 'Mainnet'} />
           <Item label="Modus" value={isDemo ? 'Demo' : 'Live'} />
         </Card>
@@ -103,6 +108,9 @@ export default function Settings() {
             router.replace('/');
           }}
         />
+        <Pressable onPress={() => router.push('/delete-account')} style={{ alignItems: 'center', paddingVertical: space.lg }}>
+          <Text style={[type.small, { color: colors.loss }]}>Account verwijderen</Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );

@@ -140,6 +140,23 @@ en open je de **Orbit**-app op je telefoon (dus niet Expo Go).
 
 ---
 
+## 9. Klaar maken voor de stores
+
+1. **Voorwaarden en privacyverklaring:** maak ze af vanuit `docs/voorwaarden-concept.md` en `docs/privacy-concept.md`
+   (laat ze nakijken), publiceer ze op een vaste URL (bijvoorbeeld een Notion- of GitHub Pages-pagina) en vul in `.env`:
+   `EXPO_PUBLIC_TERMS_URL`, `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_SUPPORT_EMAIL`.
+   Gebruikers moeten na de eerste login akkoord geven. Wijzig je de voorwaarden, verhoog dan `TERMS_VERSION` in
+   `src/config.ts`: dan vraagt de app iedereen opnieuw akkoord.
+2. **Foutmonitoring:** maak een gratis project aan op **sentry.io** (platform React Native) en zet de DSN in
+   `EXPO_PUBLIC_SENTRY_DSN`. Leeg laten = uit.
+3. **Testaccount en review-tekst:** zie `docs/STORE-REVIEW.md`.
+
+**Beveiliging die al aan staat:** elke backend-functie eist een geldige Privy-login en heeft een limiet per gebruiker
+per minuut (RPC 300, versturen 120, saldo/activiteit 30, NFT's 20, markt 90, profiel 40). Vreemden kunnen zo je
+Helius-tegoed niet opmaken. De limieten staan in `supabase/functions/*/index.ts` (`guard(req, naam, max)`).
+
+---
+
 ## Wat als het niet werkt?
 
 | Probleem | Oorzaak / oplossing |
@@ -150,9 +167,12 @@ en open je de **Orbit**-app op je telefoon (dus niet Expo Go).
 | "Server mist instelling X" | Die secret staat niet in Supabase. Vul `supabase/.env` aan en upload opnieuw. |
 | "Sessie verlopen" bij username of adresboek | `PRIVY_APP_ID` of `PRIVY_APP_SECRET` in Supabase klopt niet. |
 | Chart leeg | Geen Birdeye-key. DexScreener heeft geen gratis chartdata. |
+| "Te veel verzoeken" | Rate limit geraakt. Normaal gebruik haalt dit niet; verhoog anders de limiet in `guard(...)`. |
+| Alles "Niet ingelogd" terwijl je Supabase wel invulde | De backend eist een Privy-login. Zonder Privy App ID in `.env` werkt de backend dus niet (laat dan Supabase leeg voor demo). Vul beide in. |
 | Saldo op devnet € 0 terwijl je SOL hebt | Klopt, devnet-SOL heeft geen prijs. Het aantal SOL moet wel kloppen. |
 
 ## Wat (nog) niet kan
+- **Account verwijderen = wallet weg**: de app waarschuwt en stuurt eerst naar Versturen als er nog saldo is.
 - **Privésleutel exporteren**: de Privy Expo-SDK biedt dat (nog) niet in de app. De sleutel is herstelbaar door
   opnieuw in te loggen.
 - **Compressed of programmable NFT's versturen**: alleen gewone NFT's. De app zegt het als iets niet kan.

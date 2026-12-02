@@ -1,7 +1,8 @@
-// Metro-config voor Privy: `jose` moet de browser-build gebruiken (de Node-build vraagt `crypto`).
-const { getDefaultConfig } = require('expo/metro-config');
+// Metro-config. Privy: `jose` moet de browser-build gebruiken (de Node-build vraagt `crypto`).
+// getSentryExpoConfig = Expo-standaard + debug-ID's zodat Sentry leesbare stacktraces toont.
+const { getSentryExpoConfig } = require('@sentry/react-native/metro');
 
-const config = getDefaultConfig(__dirname);
+const config = getSentryExpoConfig(__dirname);
 const defaultResolve = config.resolver.resolveRequest;
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {

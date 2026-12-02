@@ -11,6 +11,7 @@ import { Button, CircleButton, Pill } from '../../src/components/ui';
 import { registerForPush } from '../../src/lib/push';
 import { useSettings } from '../../src/settings';
 import { colors, fonts, radius, space, type } from '../../src/theme';
+import { termsKey } from '../../src/config';
 
 const TABS = [
   { href: '/home', label: 'Home' },
@@ -31,6 +32,8 @@ export default function MainLayout() {
 
   if (!ready) return <Centered><ActivityIndicator color={colors.accent} /></Centered>;
   if (!user) return <Redirect href="/" />;
+
+  if (settings.acceptedTerms !== termsKey(user.id)) return <Redirect href="/terms" />;
 
   if (walletStatus !== 'ready' || !user.address) {
     return (

@@ -11,7 +11,17 @@ export const config = {
   cluster: ((process.env.EXPO_PUBLIC_SOLANA_CLUSTER?.trim() || 'devnet') as 'devnet' | 'mainnet-beta'),
   /** Jupiter: zonder key de gratis lite-api; met key api.jup.ag. (Jupiter-key is niet geheim-kritisch maar liever via proxy.) */
   jupiterBaseUrl: process.env.EXPO_PUBLIC_JUPITER_BASE_URL?.trim() || 'https://lite-api.jup.ag/swap/v1',
+  /** Publieke URL's van je voorwaarden en privacyverklaring (verplicht voor de stores). */
+  termsUrl: process.env.EXPO_PUBLIC_TERMS_URL?.trim() ?? '',
+  privacyUrl: process.env.EXPO_PUBLIC_PRIVACY_URL?.trim() ?? '',
+  supportEmail: process.env.EXPO_PUBLIC_SUPPORT_EMAIL?.trim() ?? '',
+  /** Sentry DSN (foutmonitoring). Leeg = uit. Een DSN is niet geheim. */
+  sentryDsn: process.env.EXPO_PUBLIC_SENTRY_DSN?.trim() ?? '',
 };
+
+/** Verhoog dit als je de voorwaarden inhoudelijk wijzigt: iedereen moet dan opnieuw akkoord geven. */
+export const TERMS_VERSION = '2026-12-1';
+export const termsKey = (userId: string) => `${userId}:${TERMS_VERSION}`;
 
 /** Echte login als er een Privy App ID is, anders demo-login. */
 export const hasPrivy = config.privyAppId.length > 0;

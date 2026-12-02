@@ -9,9 +9,11 @@ export type Settings = {
   biometrics: boolean;
   hideSpam: boolean;
   hideBalance: boolean;
+  /** `<privy user id>:<TERMS_VERSION>` van de laatste akkoord-gever op dit toestel. */
+  acceptedTerms: string | null;
 };
 
-const DEFAULTS: Settings = { currency: 'EUR', biometrics: false, hideSpam: true, hideBalance: false };
+const DEFAULTS: Settings = { currency: 'EUR', biometrics: false, hideSpam: true, hideBalance: false, acceptedTerms: null };
 const KEY = 'orbit.settings.v1';
 
 type Ctx = { settings: Settings; update: (patch: Partial<Settings>) => void; loaded: boolean };

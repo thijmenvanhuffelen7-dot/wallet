@@ -7,6 +7,7 @@
     "@privy-io/expo": "^0.80.0",
     "@privy-io/expo-native-extensions": "^0.0.13",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@sentry/react-native": "~8.28.1",
     "@solana/spl-token": "^0.4.15",
     "@solana/web3.js": "^1.99.0",
     "@tanstack/query-async-storage-persister": "^5.108.4",

@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import { useAuth } from '../auth';
 import { isDemo } from '../config';
 import { useSettings } from '../settings';
+import { reportError } from '../sentry';
 import { friendlyError, sendSigned } from './solana';
 
 async function checkBiometrics(): Promise<void> {
@@ -35,7 +36,15 @@ export function useSendTransaction() {
       } catch (e) {
         throw friendlyError(e);
       }
-      const signature = await sendSigned(signed);
+      let signature: string;
+      try {
+        signature = await sendSigned(signed);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        // Gebruikersfouten niet melden; netwerk/time-outs/onbekende fouten wel.
+        if (!/Onvoldoende saldo|Geannuleerd|Koers veranderde/.test(msg)) reportError(e, { flow: 'sendSigned' });
+        throw e;
+      }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       return signature;
     },

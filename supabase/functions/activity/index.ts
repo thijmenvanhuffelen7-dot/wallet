@@ -1,6 +1,7 @@
 // Transactiegeschiedenis via Helius Enhanced Transactions, vertaald naar simpele items.
 import { apiBase, rpc, type DasAsset } from '../_shared/helius.ts';
 import { cached, env, fetchJson, handler, requireAddress } from '../_shared/http.ts';
+import { guard } from '../_shared/guard.ts';
 
 type EnhancedTx = {
   signature: string;
@@ -42,7 +43,8 @@ async function symbols(mints: string[]): Promise<Record<string, string>> {
 }
 
 Deno.serve(
-  handler(async (body) => {
+  handler(async (body, req) => {
+    await guard(req, 'activity', 30);
     const address = requireAddress(body.address);
     const key = env('HELIUS_API_KEY');
     const txs = await cached(`act:${address}`, 3_000, () =>

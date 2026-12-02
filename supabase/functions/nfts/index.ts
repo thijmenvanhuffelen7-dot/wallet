@@ -1,13 +1,15 @@
 // NFT's via Helius DAS, gegroepeerd per collectie, met spam-heuristiek.
 import { assetsOf, imageOf } from '../_shared/helius.ts';
 import { cached, colorFor, handler, looksLikeSpam, requireAddress } from '../_shared/http.ts';
+import { guard } from '../_shared/guard.ts';
 
 const NFT_INTERFACES = new Set(['V1_NFT', 'V2_NFT', 'LEGACY_NFT', 'ProgrammableNFT', 'MplCoreAsset']);
 /** Deze kunnen we versturen met een gewone SPL-transfer. */
 const SIMPLE_TRANSFER = new Set(['V1_NFT', 'LEGACY_NFT']);
 
 Deno.serve(
-  handler(async (body) => {
+  handler(async (body, req) => {
+    await guard(req, 'nfts', 20);
     const address = requireAddress(body.address);
     const das = await cached(`das:nf:${address}`, 60_000, () => assetsOf(address, 'nonFungible'));
 

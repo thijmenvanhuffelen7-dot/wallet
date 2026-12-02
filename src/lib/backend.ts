@@ -49,13 +49,25 @@ export class BackendError extends Error {
   }
 }
 
+/** Privy access token, of null (demo / niet ingelogd). Privy ververst het zelf als het bijna verloopt. */
+export async function currentToken(): Promise<string | null> {
+  try {
+    return await getToken();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Roept een Edge Function aan. Het login-token gaat altijd mee als het er is: de server
+ * eist het voor elke functie (bescherming van je Helius-tegoed + rate limiting per gebruiker).
+ * `auth: true` = zonder token niet eens proberen.
+ */
 export async function callFn<T>(name: string, body: Record<string, unknown>, opts: { auth?: boolean } = {}): Promise<T> {
   const headers = baseHeaders();
-  if (opts.auth) {
-    const token = await getToken();
-    if (!token) throw new BackendError('Niet ingelogd', 401);
-    headers['x-privy-token'] = token;
-  }
+  const token = await currentToken();
+  if (token) headers['x-privy-token'] = token;
+  else if (opts.auth) throw new BackendError('Niet ingelogd', 401);
   const res = await fetchWithTimeout(functionsUrl(name), { method: 'POST', headers, body: JSON.stringify(body) });
   const text = await res.text();
   let json: unknown = null;
@@ -65,7 +77,9 @@ export async function callFn<T>(name: string, body: Record<string, unknown>, opt
     // geen JSON
   }
   if (!res.ok) {
-    const msg = (json as { error?: string } | null)?.error ?? `Serverfout (${res.status})`;
+    const msg =
+      (json as { error?: string } | null)?.error ??
+      (res.status === 429 ? 'Te veel verzoeken. Wacht even.' : `Serverfout (${res.status})`);
     throw new BackendError(msg, res.status);
   }
   return json as T;

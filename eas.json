@@ -1,18 +1,32 @@
 {
-  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
   "build": {
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_SOLANA_CLUSTER": "devnet" }
+      "env": {
+        "EXPO_PUBLIC_SOLANA_CLUSTER": "devnet",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      }
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_SOLANA_CLUSTER": "mainnet-beta" }
+      "env": {
+        "EXPO_PUBLIC_SOLANA_CLUSTER": "mainnet-beta",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      }
     }
   },
-  "submit": { "production": {} }
+  "submit": {
+    "production": {}
+  }
 }

@@ -36,6 +36,8 @@ app/                     Expo Router routes
   nft/[id].tsx          13  NFT-detail
   settings.tsx          14  Instellingen
   search.tsx, stake.tsx, username.tsx, contacts.tsx
+  terms.tsx                 voorwaarden + risico's accepteren (gate in (main)/_layout via termsKey(user.id))
+  delete-account.tsx        account + Privy-gebruiker verwijderen (Apple 5.1.1(v)); waarschuwt bij saldo
 src/
   auth.tsx / auth-privy.tsx   useAuth(): interface + demo- en Privy-implementatie
   api/hooks.ts                react-query hooks; kiezen zelf tussen backend en mock
@@ -45,6 +47,7 @@ src/
   lib/jupiter.ts              quote + swap-tx + fee-account-check
   lib/tx.ts                   useSendTransaction(): biometrie → Privy sign → versturen
   lib/push.ts                 Expo push token registreren
+  sentry.ts                   Sentry-init (alleen met DSN), scrubt adressen, reportError()
   query.ts                    QueryClient, cache op schijf (alleen publieke chain-data), AppState-pauze,
                               useManualRefresh, refreshAfterTx
   components/QrCode.tsx       eigen QR (qrcode-generator); géén react-native-qrcode-svg (trekt CSS-parser mee)
@@ -53,7 +56,8 @@ src/
   theme.ts                    ALLE kleuren/fonts. Nooit losse hex-codes in schermen.
 supabase/
   migrations/                 profiles, contacts, push_tokens (RLS aan, alleen service role)
-  functions/_shared/          http, helius, market (Birdeye/DexScreener), privy (JWT), db
+  functions/_shared/          http, helius, market (Birdeye/DexScreener), privy (JWT), db,
+                              guard (Privy-login verplicht + rate limit via rate_limit_hit() in Postgres)
   functions/rpc               JSON-RPC proxy naar Helius (allowlist van methodes)
   functions/portfolio|activity|nfts|market|profile|helius-webhook
 ```
@@ -74,6 +78,10 @@ supabase/
 - Edge Functions die gebruikersdata schrijven verifiëren het Privy access token (`x-privy-token`) en halen het
   wallet-adres bij Privy op; vertrouw nooit een adres dat de app meestuurt.
 - Test op **devnet**; Jupiter (swap/stake) werkt alleen op mainnet.
+- Elke Edge Function begint met `guard(req, naam, maxPerMinuut)` (behalve `helius-webhook`, die checkt zijn
+  eigen secret). De app stuurt het Privy-token mee in `callFn` én in de RPC-`fetch` van `getConnection()`.
+- Voorwaarden inhoudelijk gewijzigd → `TERMS_VERSION` in `src/config.ts` verhogen.
+- Docs voor livegang: `docs/STORE-REVIEW.md`, `docs/voorwaarden-concept.md`, `docs/privacy-concept.md` (concepten).
 
 ## Performance-regels
 - Fonts per gewicht importeren (`@expo-google-fonts/inter/400Regular`), nooit het hoofdpakket (bundelt alle 18).
