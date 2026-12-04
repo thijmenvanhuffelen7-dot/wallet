@@ -294,7 +294,12 @@ function forms() {
       const wait = setTimeout(() => say(form.dataset.sending || 'Sending'), 300);
       if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
       try {
-        const res = await fetch(endpoint, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
+        const headers = { Accept: 'application/json' };
+        if (form.dataset.apikey) {
+          headers.apikey = form.dataset.apikey;
+          headers.Authorization = 'Bearer ' + form.dataset.apikey;
+        }
+        const res = await fetch(endpoint, { method: 'POST', body: new FormData(form), headers });
         if (!res.ok) throw new Error(String(res.status));
         clearTimeout(wait); form.reset(); say(form.dataset.sent || 'Sent.');
       } catch {
