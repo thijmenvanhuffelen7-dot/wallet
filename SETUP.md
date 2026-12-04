@@ -68,8 +68,17 @@ Je ziet alle schermen met voorbeelddata en een balk "Demo-modus" bovenaan Home.
    ```
    Je browser vraagt één keer om in te loggen bij Supabase.
 
-**Check:** in Supabase → Edge Functions staan 7 functies (`rpc`, `portfolio`, `activity`, `nfts`, `market`,
-`profile`, `helius-webhook`) en in Table Editor staan `profiles`, `contacts` en `push_tokens`.
+**Check:** in Supabase → Edge Functions staan 8 functies (`rpc`, `portfolio`, `activity`, `nfts`, `market`,
+`profile`, `helius-webhook`, `waitlist`) en in Table Editor staan `profiles`, `contacts`, `push_tokens` en `waitlist`.
+
+Zet daarna de wachtlijst van de landingspagina aan. In `website/config.js`:
+   ```
+   window.ORBIT = {
+     waitlistEndpoint: "https://xxxx.supabase.co/functions/v1/waitlist",
+     supabaseAnonKey: "...",
+   };
+   ```
+   De anon key is dezelfde als `EXPO_PUBLIC_SUPABASE_ANON_KEY`. Daarna staat een inschrijving in de tabel `waitlist`.
 
 ---
 

@@ -15,7 +15,7 @@ Eindcontrole van tasteskill (`gate.mjs`): **GATE: PASS** (ronde 2 van 3), met 2 
 20 niet-blokkerende waarschuwingen (o.a. wat ruimere witruimte tussen enkele secties).
 
 ## Nog te doen
-- Wachtlijst-knop is een mailto naar `wachtlijst@orbit.example`: vervang door je echte formulier/e-mail.
-- Canonical-URL toevoegen zodra je een domein hebt (staat als commentaar in de head).
-- Voorwaarden/Privacy-links toevoegen als die pagina's live zijn.
+- Wachtlijst-formulier staat in de footer. Zet `waitlistEndpoint` en `supabaseAnonKey` in `config.js` na `npm run deploy:supabase` (SETUP.md). Tot die tijd zegt het formulier dat inschrijven nog niet aan staat.
+- Canonical-URL toevoegen zodra je een domein hebt (staat als commentaar in de head). Zet dan ook `EXPO_PUBLIC_TERMS_URL` en `EXPO_PUBLIC_PRIVACY_URL` op `voorwaarden.html` en `privacy.html`.
+- Voorwaarden en privacy zijn een concept. Laat ze nakijken en vul bedrijfsnaam, KvK en adres in.
 - App-schermen zijn demo-data (bedragen, @demo): vervang later door schermen uit de echte app.

@@ -18,7 +18,7 @@ npx supabase db push
 echo "→ Secrets uploaden"
 npx supabase secrets set --env-file supabase/.env
 echo "→ Functions deployen"
-for fn in rpc portfolio activity nfts market profile helius-webhook; do
+for fn in rpc portfolio activity nfts market profile helius-webhook waitlist; do
   npx supabase functions deploy "$fn" --no-verify-jwt
 done
 echo "✓ Klaar. Webhook-URL voor Helius: https://$REF.supabase.co/functions/v1/helius-webhook"

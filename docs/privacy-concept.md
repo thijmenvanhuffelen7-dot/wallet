@@ -6,6 +6,7 @@ Verwerkingsverantwoordelijke: [BEDRIJFSNAAM], KvK [NUMMER], [ADRES], [E-MAIL]
 
 | Gegevens | Waarom | Waar | Bewaartermijn |
 |---|---|---|---|
+| E-mailadres wachtlijst | Eén mail als de app in de stores staat | Supabase (EU) | Tot uitschrijving of tot die mail | 
 | E-mail / Google- of Apple-account | Inloggen | Privy (VS) | Tot je je account verwijdert |
 | Wallet-adres | Saldo en transacties tonen | Supabase (EU), Helius | Tot verwijdering account |
 | @username en adresboek | Geld sturen naar namen | Supabase (EU) | Tot verwijdering account |
