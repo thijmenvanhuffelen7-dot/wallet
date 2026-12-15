@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { formatAmount, formatEur } from '../format';
 import type { Token } from '../types';
-import { colors, space, type } from '../theme';
+import { space, type } from '../theme';
 import { ChangeText, TokenIcon } from './ui';
 
 export const TokenRow = memo(function TokenRow({ token, onPress }: { token: Token; onPress?: (mint: string) => void }) {
@@ -10,6 +10,9 @@ export const TokenRow = memo(function TokenRow({ token, onPress }: { token: Toke
   return (
     <Pressable
       onPress={onPress ? () => onPress(token.mint) : undefined}
+      accessibilityRole="button"
+      accessibilityLabel={`${token.name}, ${formatAmount(token.balance)} ${token.symbol}, waarde ${formatEur(value)}`}
+      accessibilityHint="Opent details"
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -33,6 +36,5 @@ export const TokenRow = memo(function TokenRow({ token, onPress }: { token: Toke
   );
 });
 
-export function EmptyState({ text }: { text: string }) {
-  return <Text style={[type.small, { textAlign: 'center', padding: space.xxl, color: colors.textSecondary }]}>{text}</Text>;
-}
+// EmptyState woont nu in ui.tsx; hier opnieuw geëxporteerd zodat bestaande imports blijven werken.
+export { EmptyState } from './ui';

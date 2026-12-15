@@ -1,4 +1,5 @@
 // Data-hooks. Met Supabase in .env → echte data via Edge Functions; anders mockdata.
+import { useMemo } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAddress, useAuth } from '../auth';
 import { hasBackend } from '../config';
@@ -37,7 +38,8 @@ export function useActivity() {
     getNextPageParam: (last) => last.next,
     maxPages: 20, // 1000 transacties in geheugen is ruim genoeg
   });
-  const items: Activity[] = query.data?.pages.flatMap((p) => p.items) ?? [];
+  const pages = query.data?.pages;
+  const items: Activity[] = useMemo(() => pages?.flatMap((p) => p.items) ?? [], [pages]);
   return { ...query, items };
 }
 

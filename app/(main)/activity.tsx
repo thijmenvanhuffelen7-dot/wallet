@@ -1,50 +1,118 @@
 // Scherm 10 – Activiteit: Helius Enhanced Transactions via Supabase, per 50 bijgeladen bij het scrollen.
 import * as Linking from 'expo-linking';
+import { router } from 'expo-router';
+import { memo, useCallback, useMemo } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useActivity } from '../../src/api/hooks';
 import { useManualRefresh } from '../../src/query';
-import { QueryState } from '../../src/components/ui';
+import { EmptyState, QueryState } from '../../src/components/ui';
 import { explorerTx } from '../../src/config';
 import { Icon, type IconName } from '../../src/components/Icon';
-import { EmptyState } from '../../src/components/TokenRow';
 import type { Activity } from '../../src/types';
 import { colors, space, type } from '../../src/theme';
 
 const ICONS: Record<Activity['kind'], IconName> = { sent: 'arrow-up', received: 'arrow-down', swap: 'swap', other: 'external' };
+const KIND_LABEL: Record<Activity['kind'], string> = { sent: 'Verstuurd', received: 'Ontvangen', swap: 'Swap', other: 'Transactie' };
 
-function dayLabel(iso: string): string {
-  const d = new Date(iso);
+function dayLabel(d: Date): string {
   const today = new Date();
   const yesterday = new Date();
   yesterday.setDate(today.getDate() - 1);
   if (d.toDateString() === today.toDateString()) return 'Vandaag';
   if (d.toDateString() === yesterday.toDateString()) return 'Gisteren';
-  return d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' });
+  const sameYear = d.getFullYear() === today.getFullYear();
+  return d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
 }
+
+const timeLabel = (d: Date) => d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+
+function iconColor(a: Activity): string {
+  if (a.failed) return colors.loss;
+  if (a.kind === 'received' || a.positive) return colors.gain;
+  if (a.kind === 'swap') return colors.accent;
+  return colors.text;
+}
+
+const ActivityRow = memo(function ActivityRow({ item }: { item: Activity }) {
+  const date = new Date(item.date);
+  const tint = iconColor(item);
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+      onPress={() => Linking.openURL(explorerTx(item.signature))}
+      accessibilityRole="link"
+      accessibilityLabel={`${item.failed ? 'Mislukt: ' : ''}${KIND_LABEL[item.kind]}, ${item.title}, ${item.amount}, ${dayLabel(date)} om ${timeLabel(date)}`}
+      accessibilityHint="Opent de transactie in de explorer"
+    >
+      <View style={[styles.icon, item.failed && { borderColor: colors.loss }]}>
+        <Icon name={item.failed ? 'warning' : ICONS[item.kind]} size={20} color={tint} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={type.list} numberOfLines={1}>
+          {item.title}
+        </Text>
+        <Text style={type.small} numberOfLines={1}>
+          {item.failed ? <Text style={{ color: colors.loss }}>Mislukt · </Text> : null}
+          {timeLabel(date)}
+          {item.subtitle ? ` · ${item.subtitle}` : ''}
+        </Text>
+      </View>
+      <Text
+        style={[
+          type.body,
+          styles.amount,
+          { color: item.failed ? colors.textSecondary : item.positive ? colors.gain : colors.text },
+          item.failed && { textDecorationLine: 'line-through' },
+        ]}
+        numberOfLines={1}
+      >
+        {item.amount}
+      </Text>
+    </Pressable>
+  );
+});
 
 export default function ActivityScreen() {
   const query = useActivity();
   const { refreshing, onRefresh } = useManualRefresh(query.refetch);
-  const activity = query.items;
-  const sections = Object.values(
-    activity.reduce<Record<string, { title: string; data: Activity[] }>>((acc, a) => {
-      const key = dayLabel(a.date);
-      (acc[key] ??= { title: key, data: [] }).data.push(a);
-      return acc;
-    }, {}),
-  );
+
+  const sections = useMemo(() => {
+    const groups: { title: string; data: Activity[] }[] = [];
+    for (const a of query.items) {
+      const key = dayLabel(new Date(a.date));
+      const last = groups[groups.length - 1];
+      if (last && last.title === key) last.data.push(a);
+      else groups.push({ title: key, data: [a] });
+    }
+    return groups;
+  }, [query.items]);
+
+  const renderItem = useCallback(({ item }: { item: Activity }) => <ActivityRow item={item} />, []);
 
   return (
     <SectionList
       sections={sections}
       keyExtractor={(a) => a.id}
-      contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 120 }}
+      contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 120, paddingTop: space.md }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
+      ListHeaderComponent={
+        <Text style={type.h1} accessibilityRole="header">
+          Activiteit
+        </Text>
+      }
       ListEmptyComponent={
         query.isLoading || query.error ? (
-          <QueryState loading={query.isLoading} error={query.error} onRetry={() => query.refetch()} />
+          <View style={{ marginTop: space.lg }}>
+            <QueryState loading={query.isLoading} skeleton={6} error={query.error} onRetry={() => query.refetch()} />
+          </View>
         ) : (
-          <EmptyState text="Nog geen transacties." />
+          <EmptyState
+            icon="clock"
+            title="Nog geen activiteit"
+            text="Je verstuurde en ontvangen transacties verschijnen hier."
+            action="Ontvangen"
+            onAction={() => router.push('/receive')}
+          />
         )
       }
       stickySectionHeadersEnabled={false}
@@ -61,25 +129,13 @@ export default function ActivityScreen() {
           </Pressable>
         ) : undefined
       }
-      renderSectionHeader={({ section }) => <Text style={[type.label, styles.section]}>{section.title}</Text>}
-      renderItem={({ item }) => (
-        <Pressable
-          style={styles.row}
-          onPress={() => Linking.openURL(explorerTx(item.signature))}
-        >
-          <View style={styles.icon}>
-            <Icon name={ICONS[item.kind]} size={20} color={colors.text} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={type.list}>{item.title}</Text>
-            <Text style={type.small} numberOfLines={1}>
-              {item.failed ? 'Mislukt · ' : ''}
-              {item.subtitle}
-            </Text>
-          </View>
-          <Text style={[type.body, { color: item.positive ? colors.gain : colors.text, maxWidth: '45%' }]} numberOfLines={1}>{item.amount}</Text>
-        </Pressable>
+      renderSectionHeader={({ section }) => (
+        <Text style={[type.label, styles.section]} accessibilityRole="header">
+          {section.title}
+        </Text>
       )}
+      renderItem={renderItem}
+      initialNumToRender={14}
     />
   );
 }
@@ -87,6 +143,7 @@ export default function ActivityScreen() {
 const styles = StyleSheet.create({
   section: { marginTop: space.xl, marginBottom: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
+  amount: { maxWidth: '45%' },
   icon: {
     width: 44,
     height: 44,

@@ -1,11 +1,11 @@
 // Toont het resultaat van de transactiesimulatie + scam-waarschuwingen.
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { usePortfolio } from '../api/hooks';
 import { formatAmount, shortAddress } from '../format';
 import type { SimulationResult } from '../lib/simulate';
 import { colors, space, type } from '../theme';
 import { Icon } from './Icon';
-import { Card, Row } from './ui';
+import { Card, Row, Skeleton } from './ui';
 
 export function SimulationCard({
   sim,
@@ -26,10 +26,17 @@ export function SimulationCard({
   return (
     <>
       <Card style={{ marginTop: space.md }}>
-        <Text style={type.label}>Wat er verandert in je wallet</Text>
+        <Text style={type.label} accessibilityRole="header">
+          Wat er verandert in je wallet
+        </Text>
         {loading && (
-          <View style={{ paddingVertical: space.md, flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
-            <ActivityIndicator color={colors.accent} size="small" />
+          <View style={{ paddingVertical: space.md, gap: space.md }} accessibilityRole="progressbar" accessibilityLabel="Transactie simuleren">
+            {[0, 1].map((i) => (
+              <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Skeleton width="40%" height={14} />
+                <Skeleton width="22%" height={14} />
+              </View>
+            ))}
             <Text style={type.small}>Transactie simuleren…</Text>
           </View>
         )}
@@ -64,13 +71,17 @@ export function SimulationCard({
 export function Warning({ text }: { text: string }) {
   return (
     <View
+      accessible
+      accessibilityRole="alert"
+      accessibilityLabel={`Waarschuwing. ${text}`}
       style={{
         flexDirection: 'row',
         gap: space.md,
         alignItems: 'center',
         marginTop: space.md,
         padding: space.lg,
-        borderRadius: 20,
+        borderRadius: space.xl,
+        backgroundColor: colors.card,
         borderWidth: 1,
         borderColor: colors.loss,
       }}

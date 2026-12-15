@@ -6,10 +6,10 @@ import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { Inter_800ExtraBold } from '@expo-google-fonts/inter/800ExtraBold';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../src/auth';
@@ -18,7 +18,8 @@ import { persistOptions, queryClient } from '../src/query';
 import { Sentry } from '../src/sentry';
 import { SendProvider } from '../src/send';
 import { SettingsProvider, useSettings } from '../src/settings';
-import { colors } from '../src/theme';
+import { Button } from '../src/components/ui';
+import { colors, space, type } from '../src/theme';
 
 const theme = {
   ...DarkTheme,
@@ -84,6 +85,24 @@ function RootLayout() {
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
+  );
+}
+
+/**
+ * Vangnet als een scherm crasht: rustige melding met "Opnieuw proberen" in plaats van een wit scherm.
+ * Expo Router gebruikt deze export automatisch voor alle onderliggende routes.
+ */
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'center', padding: space.xl, gap: space.lg }}>
+      <Text style={type.h1} accessibilityRole="header">
+        Er ging iets mis
+      </Text>
+      <Text style={[type.body, { color: colors.textSecondary, lineHeight: 23 }]}>
+        Dit scherm kon niet worden geladen. Je sleutels en saldo staan veilig op de blockchain. Controleer bij twijfel je activiteit voordat je iets opnieuw verstuurt.
+      </Text>
+      <Button label="Opnieuw proberen" onPress={retry} />
+    </View>
   );
 }
 

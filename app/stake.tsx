@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePortfolio, useStakingApy } from '../src/api/hooks';
-import { Button, Card, Divider, Header, Row, TokenIcon } from '../src/components/ui';
+import { Button, Card, Divider, ErrorState, Header, Row, Skeleton, TokenIcon } from '../src/components/ui';
 import { formatAmount, formatApy, formatEur } from '../src/format';
 import { SOL_MINT } from '../src/lib/solana';
 import { colors, space, type } from '../src/theme';
@@ -26,6 +26,8 @@ export default function Stake() {
   // Wat je JupSOL ongeveer per jaar oplevert, in je eigen valuta.
   const stakedEur = (jupsol?.balance ?? 0) * (jupsol?.priceEur ?? 0);
   const yearlyEur = apy.data && stakedEur > 0 ? stakedEur * (apy.data.apy / 100) : null;
+  const loading = portfolio.isLoading && !portfolio.data;
+  const canStake = !!sol && sol.balance > 0.01;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -39,15 +41,23 @@ export default function Stake() {
 
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <TokenIcon symbol="J" color="#7FE0A7" logo={jupsol?.logo} size={40} />
+            <TokenIcon symbol="J" color={colors.gain} logo={jupsol?.logo} size={40} />
             <View style={{ flex: 1 }}>
               <Text style={type.label}>Gestaakt</Text>
-              <Text style={type.list}>{formatAmount(jupsol?.balance ?? 0)} JupSOL</Text>
+              {loading ? (
+                <Skeleton width="60%" height={18} style={{ marginTop: 4 }} />
+              ) : (
+                <Text style={type.list}>{formatAmount(jupsol?.balance ?? 0)} JupSOL</Text>
+              )}
             </View>
-            <Text style={type.list}>{formatEur((jupsol?.balance ?? 0) * (jupsol?.priceEur ?? 0))}</Text>
+            {loading ? (
+              <Skeleton width={64} height={18} />
+            ) : (
+              <Text style={type.list}>{formatEur((jupsol?.balance ?? 0) * (jupsol?.priceEur ?? 0))}</Text>
+            )}
           </View>
           <Divider />
-          <Row label="Beschikbaar" value={`${formatAmount(sol?.balance ?? 0)} SOL`} />
+          <Row label="Beschikbaar" value={loading ? <Skeleton width={80} height={14} /> : `${formatAmount(sol?.balance ?? 0)} SOL`} />
           <Divider />
           <Row
             label="Huidig rendement"
@@ -63,14 +73,19 @@ export default function Stake() {
           <Row label="Validators" value="Jupiter (via Sanctum)" />
         </Card>
 
+        {portfolio.error && !portfolio.data && <ErrorState error={portfolio.error} onRetry={() => portfolio.refetch()} />}
+
         <Text style={[type.small, { fontSize: 12 }]}>
           {apy.data ? `${SOURCE[apy.data.source] ?? ''}. ` : ''}Rendement is niet gegarandeerd en verandert per tijdvak. Er geldt de gewone Orbit-swapfee. Risico: smart-contract-risico van het staking-protocol.
         </Text>
       </ScrollView>
       <View style={{ padding: space.xl, gap: space.md }}>
+        {!loading && !canStake && (
+          <Text style={[type.small, { textAlign: 'center' }]}>Je hebt minimaal 0,01 SOL nodig om te staken.</Text>
+        )}
         <Button
           label="Staken"
-          disabled={!sol || sol.balance <= 0.01}
+          disabled={!canStake}
           onPress={() => router.push({ pathname: '/swap', params: { from: SOL_MINT, to: JUPSOL_MINT, title: 'stake' } })}
         />
         <Button

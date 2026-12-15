@@ -8,14 +8,14 @@ import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View }
 import { useNfts, usePortfolio, useStakingApy } from '../../src/api/hooks';
 import { useAddress } from '../../src/auth';
 import { Icon } from '../../src/components/Icon';
-import { EmptyState, TokenRow } from '../../src/components/TokenRow';
-import { Button, Card, DemoBanner, Pill, QueryState } from '../../src/components/ui';
+import { TokenRow } from '../../src/components/TokenRow';
+import { Button, Card, DemoBanner, EmptyState, FadeIn, Pill, QueryState, Skeleton } from '../../src/components/ui';
 import { config, isDemo } from '../../src/config';
 import { formatApy, formatEur, formatPct, shortAddress } from '../../src/format';
 import { useManualRefresh } from '../../src/query';
 import { useSettings } from '../../src/settings';
 import type { Token } from '../../src/types';
-import { colors, fonts, space, type } from '../../src/theme';
+import { colors, fonts, radius, space, type } from '../../src/theme';
 
 const openToken = (mint: string) => router.push(`/token/${mint}`);
 const keyOf = (t: Token) => t.mint;
@@ -64,7 +64,13 @@ export default function Home() {
     <View>
       {isDemo && <DemoBanner />}
       <View style={styles.inner}>
-        <Pressable style={styles.walletPicker} onPress={copyAddress}>
+        <Pressable
+          style={styles.walletPicker}
+          onPress={copyAddress}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={copied ? 'Adres gekopieerd' : 'Wallet-adres kopiëren'}
+        >
           <Text style={[type.body, { color: colors.textSecondary }]}>
             {copied ? 'Adres gekopieerd' : `Wallet 1 · ${address ? shortAddress(address) : ''}`}
           </Text>
@@ -72,16 +78,33 @@ export default function Home() {
           {config.cluster === 'devnet' && !isDemo && <Text style={styles.devnet}>DEVNET</Text>}
         </Pressable>
 
-        <Pressable onPress={() => update({ hideBalance: !hidden })}>
-          <Text style={type.balance} adjustsFontSizeToFit numberOfLines={1}>
-            {firstLoad ? '…' : hidden ? '••••••' : formatEur(total)}
-          </Text>
-        </Pressable>
-        {!firstLoad && !hidden && (
-          <Text style={[styles.change, { color: up ? colors.gain : colors.loss }]}>
-            {up ? '+' : ''}
-            {formatEur(change)}  {formatPct(changePct)}
-          </Text>
+        {firstLoad ? (
+          <View style={{ gap: space.sm, paddingVertical: space.sm }}>
+            <Skeleton width="62%" height={56} radius={14} />
+            <Skeleton width="38%" height={18} />
+          </View>
+        ) : (
+          <FadeIn>
+            <Pressable
+              onPress={() => update({ hideBalance: !hidden })}
+              accessibilityRole="button"
+              accessibilityLabel={hidden ? 'Saldo verborgen' : `Saldo ${formatEur(total)}`}
+              accessibilityHint={hidden ? 'Tik om saldo te tonen' : 'Tik om saldo te verbergen'}
+            >
+              <Text style={type.balance} adjustsFontSizeToFit numberOfLines={1}>
+                {hidden ? '••••••' : formatEur(total)}
+              </Text>
+            </Pressable>
+            {!hidden && (
+              <Text
+                style={[styles.change, { color: up ? colors.gain : colors.loss }]}
+                accessibilityLabel={`Vandaag ${up ? 'gestegen' : 'gedaald'} met ${formatEur(Math.abs(change))}`}
+              >
+                {up ? '+' : ''}
+                {formatEur(change)}  {formatPct(changePct)}
+              </Text>
+            )}
+          </FadeIn>
         )}
 
         <View style={styles.actions}>
@@ -89,7 +112,13 @@ export default function Home() {
           <Button label="Ontvangen" icon="arrow-down" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/receive')} />
         </View>
 
-        <Pressable onPress={() => router.push('/stake')}>
+        {/* Eén tik-doel: de hele kaart. Het "Bekijk"-label is visueel, geen tweede knop. */}
+        <Pressable
+          onPress={() => router.push('/stake')}
+          accessibilityRole="button"
+          accessibilityLabel={`SOL staken, verdien ongeveer ${staking.apy.toLocaleString('nl-NL')} procent per jaar`}
+          style={({ pressed }) => pressed && { opacity: 0.8 }}
+        >
           <Card style={styles.card}>
             <View style={{ flex: 1 }}>
               <Text style={type.list}>SOL staken</Text>
@@ -97,21 +126,32 @@ export default function Home() {
                 {apy.data ? `Verdien nu zo'n ${formatApy(apy.data.apy)} per jaar` : 'Laat je SOL rendement opleveren'}
               </Text>
             </View>
-            <Pill label="Bekijk" small active onPress={() => router.push('/stake')} />
+            <View style={styles.cardCta}>
+              <Text style={styles.cardCtaText}>Bekijk</Text>
+            </View>
           </Card>
         </Pressable>
 
-        <View style={styles.segment}>
+        <View style={styles.segment} accessibilityRole="tablist">
           <Pill label="Tokens" small active={tab === 'tokens'} onPress={() => setTab('tokens')} />
           <Pill label="NFT's" small active={tab === 'nfts'} onPress={() => setTab('nfts')} />
         </View>
 
         {tab === 'nfts' && (
-          <Pressable onPress={() => router.push('/nfts')}>
+          <Pressable
+            onPress={() => router.push('/nfts')}
+            accessibilityRole="button"
+            accessibilityLabel={nfts.isLoading && !nfts.data ? "NFT's laden" : `${nftCount} NFT's, bekijk je galerij`}
+            style={({ pressed }) => pressed && { opacity: 0.8 }}
+          >
             <Card style={styles.card}>
               <Icon name="grid" color={colors.accent} />
               <View style={{ flex: 1 }}>
-                <Text style={type.list}>{nfts.isLoading && !nfts.data ? '…' : `${nftCount} NFT's`}</Text>
+                {nfts.isLoading && !nfts.data ? (
+                  <Skeleton width={90} height={18} style={{ marginBottom: 4 }} />
+                ) : (
+                  <Text style={type.list}>{`${nftCount} NFT${nftCount === 1 ? '' : "'s"}`}</Text>
+                )}
                 <Text style={type.small}>Bekijk je galerij</Text>
               </View>
               <Icon name="chevron-right" color={colors.textSecondary} />
@@ -119,7 +159,7 @@ export default function Home() {
           </Pressable>
         )}
         {tab === 'tokens' && !portfolio.data && (
-          <QueryState loading={portfolio.isLoading} error={portfolio.error} onRetry={() => portfolio.refetch()} />
+          <QueryState loading={portfolio.isLoading} skeleton={5} error={portfolio.error} onRetry={() => portfolio.refetch()} />
         )}
       </View>
     </View>
@@ -127,7 +167,7 @@ export default function Home() {
 
   const footer =
     tab === 'tokens' && hiddenCount > 0 ? (
-      <Pressable onPress={() => update({ hideSpam: false })}>
+      <Pressable onPress={() => update({ hideSpam: false })} accessibilityRole="button" hitSlop={4}>
         <Text style={[type.small, { textAlign: 'center', paddingVertical: space.md }]}>
           {hiddenCount} verborgen spam-token{hiddenCount > 1 ? 's' : ''} · tonen
         </Text>
@@ -142,7 +182,15 @@ export default function Home() {
       ListHeaderComponent={header}
       ListFooterComponent={footer}
       ListEmptyComponent={
-        tab === 'tokens' && portfolio.isSuccess ? <EmptyState text="Nog geen tokens. Ontvang SOL om te beginnen." /> : undefined
+        tab === 'tokens' && portfolio.isSuccess ? (
+          <EmptyState
+            icon="arrow-down"
+            title="Je wallet is nog leeg"
+            text="Ontvang SOL of een ander token om te beginnen."
+            action="Ontvangen"
+            onAction={() => router.push('/receive')}
+          />
+        ) : undefined
       }
       contentContainerStyle={styles.content}
       style={{ flex: 1 }}
@@ -159,6 +207,8 @@ const styles = StyleSheet.create({
   inner: {},
   walletPicker: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: space.xs },
   devnet: { fontFamily: fonts.bold, fontSize: 11, color: colors.onAccent, backgroundColor: colors.accent, paddingHorizontal: 6, borderRadius: 6, overflow: 'hidden' },
+  cardCta: { height: 32, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  cardCtaText: { fontFamily: fonts.bold, fontSize: 13, color: colors.onAccent },
   change: { fontFamily: fonts.semibold, fontSize: 17, marginTop: space.xs },
   actions: { flexDirection: 'row', gap: space.md, marginTop: space.xl },
   card: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.xl },
