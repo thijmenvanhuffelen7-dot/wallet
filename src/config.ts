@@ -9,8 +9,11 @@ export const config = {
   /** 50 bps = 0,5% platform-fee op swaps. */
   platformFeeBps: Number(process.env.EXPO_PUBLIC_PLATFORM_FEE_BPS?.trim() || 50),
   cluster: ((process.env.EXPO_PUBLIC_SOLANA_CLUSTER?.trim() || 'devnet') as 'devnet' | 'mainnet-beta'),
-  /** Jupiter: zonder key de gratis lite-api; met key api.jup.ag. (Jupiter-key is niet geheim-kritisch maar liever via proxy.) */
-  jupiterBaseUrl: process.env.EXPO_PUBLIC_JUPITER_BASE_URL?.trim() || 'https://lite-api.jup.ag/swap/v1',
+  /**
+   * Jupiter keyless (fallback als de server geen JUPITER_API_KEY heeft). lite-api wordt afgebouwd;
+   * api.jup.ag werkt zonder key met een lage limiet per IP. Zet de key als Supabase-secret, niet hier.
+   */
+  jupiterBaseUrl: process.env.EXPO_PUBLIC_JUPITER_BASE_URL?.trim() || 'https://api.jup.ag/swap/v1',
   /** Publieke URL's van je voorwaarden en privacyverklaring (verplicht voor de stores). */
   termsUrl: process.env.EXPO_PUBLIC_TERMS_URL?.trim() ?? '',
   privacyUrl: process.env.EXPO_PUBLIC_PRIVACY_URL?.trim() ?? '',

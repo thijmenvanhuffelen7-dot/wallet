@@ -1,4 +1,5 @@
-// Marktdata: Birdeye (als BIRDEYE_API_KEY gezet is), anders DexScreener (gratis, geen key).
+// Marktdata: Birdeye (als BIRDEYE_API_KEY gezet is), anders Jupiter Price API (als JUPITER_API_KEY gezet is)
+// en DexScreener (gratis, geen key). Grafieken zonder Birdeye via GeckoTerminal (gratis OHLCV).
 // Veldnamen van Birdeye verschillen per endpoint/versie; daarom lezen we defensief met pick().
 import { cached, colorFor, eurPerUsd, fetchJson } from './http.ts';
 
@@ -68,6 +69,7 @@ async function fromBirdeyeObj(o: Obj, mintFallback?: string): Promise<MarketToke
 // ---------- DexScreener fallback ----------
 type DexPair = {
   chainId: string;
+  pairAddress?: string;
   baseToken: { address: string; name: string; symbol: string };
   priceUsd?: string;
   priceChange?: { h24?: number };
@@ -120,34 +122,69 @@ export function overview(mint: string): Promise<MarketToken | null> {
   });
 }
 
-/** Prijs + 24u-verandering voor veel mints tegelijk (voor de portfolio). */
-export function multiPrice(mints: string[]): Promise<Record<string, { priceEur: number; change24h: number }>> {
+type Price = { priceEur: number; change24h: number };
+
+const jupiterKey = () => Deno.env.get('JUPITER_API_KEY') ?? '';
+
+/** Jupiter Price API v3: max 50 mints per verzoek. Alleen met key (zonder key max 0,5 verzoek/s per IP). */
+async function jupiterPrices(mints: string[], fx: number, out: Record<string, Price>) {
+  for (let i = 0; i < mints.length; i += 50) {
+    const chunk = mints.slice(i, i + 50);
+    const d = await fetchJson<Record<string, { usdPrice?: number; priceChange24h?: number } | null>>(
+      `https://api.jup.ag/price/v3?ids=${chunk.join(',')}`,
+      { headers: { 'x-api-key': jupiterKey() } },
+    );
+    for (const [mint, o] of Object.entries(d ?? {})) {
+      if (o && typeof o.usdPrice === 'number' && Number.isFinite(o.usdPrice)) {
+        out[mint] = { priceEur: o.usdPrice * fx, change24h: o.priceChange24h ?? 0 };
+      }
+    }
+  }
+}
+
+async function birdeyePrices(mints: string[], fx: number, out: Record<string, Price>) {
+  for (let i = 0; i < mints.length; i += 100) {
+    const chunk = mints.slice(i, i + 100);
+    const d = await birdeye<Record<string, Obj | null>>(`/defi/multi_price?list_address=${chunk.join(',')}`);
+    for (const [mint, o] of Object.entries(d ?? {})) {
+      const price = pick(o, 'value', 'price');
+      if (price !== null) out[mint] = { priceEur: price * fx, change24h: pick(o, 'priceChange24h', 'priceChange24hPercent') ?? 0 };
+    }
+  }
+}
+
+async function dexPrices(mints: string[], fx: number, out: Record<string, Price>) {
+  for (let i = 0; i < mints.length; i += 30) {
+    const chunk = mints.slice(i, i + 30);
+    const r = await fetchJson<{ pairs?: DexPair[] }>(`https://api.dexscreener.com/latest/dex/tokens/${chunk.join(',')}`);
+    for (const p of bestPairs(r.pairs ?? [])) {
+      out[p.baseToken.address] = { priceEur: Number(p.priceUsd ?? 0) * fx, change24h: p.priceChange?.h24 ?? 0 };
+    }
+  }
+}
+
+/**
+ * Prijs + 24u-verandering voor veel mints tegelijk (voor de portfolio).
+ * Bronnen na elkaar: wat de eerste bron mist, vult de volgende aan. Zo krijgen ook kleine tokens een prijs.
+ */
+export function multiPrice(mints: string[]): Promise<Record<string, Price>> {
   const key = `mp:${mints.slice().sort().join(',')}`;
   return cached(key, 20_000, async () => {
-    const out: Record<string, { priceEur: number; change24h: number }> = {};
+    const out: Record<string, Price> = {};
     if (!mints.length) return out;
     const fx = await eurPerUsd();
-    try {
-      if (hasBirdeye()) {
-        for (let i = 0; i < mints.length; i += 100) {
-          const chunk = mints.slice(i, i + 100);
-          const d = await birdeye<Record<string, Obj | null>>(`/defi/multi_price?list_address=${chunk.join(',')}`);
-          for (const [mint, o] of Object.entries(d ?? {})) {
-            const price = pick(o, 'value', 'price');
-            if (price !== null) out[mint] = { priceEur: price * fx, change24h: pick(o, 'priceChange24h', 'priceChange24hPercent') ?? 0 };
-          }
-        }
-      } else {
-        for (let i = 0; i < mints.length; i += 30) {
-          const chunk = mints.slice(i, i + 30);
-          const r = await fetchJson<{ pairs?: DexPair[] }>(`https://api.dexscreener.com/latest/dex/tokens/${chunk.join(',')}`);
-          for (const p of bestPairs(r.pairs ?? [])) {
-            out[p.baseToken.address] = { priceEur: Number(p.priceUsd ?? 0) * fx, change24h: p.priceChange?.h24 ?? 0 };
-          }
-        }
+    const sources: ((m: string[], fx: number, out: Record<string, Price>) => Promise<void>)[] = [];
+    if (hasBirdeye()) sources.push(birdeyePrices);
+    if (jupiterKey()) sources.push(jupiterPrices);
+    sources.push(dexPrices);
+    for (const source of sources) {
+      const missing = mints.filter((m) => !out[m]);
+      if (!missing.length) break;
+      try {
+        await source(missing, fx, out);
+      } catch (e) {
+        console.error('multiPrice', source.name, e);
       }
-    } catch (e) {
-      console.error('multiPrice', e);
     }
     return out;
   });
@@ -165,10 +202,51 @@ const RANGES: Record<string, { type: string; seconds: number }> = {
 
 export type Candle = { t: number; o: number; h: number; l: number; c: number };
 
+/** GeckoTerminal-timeframes per bereik (gratis, geen key; max 1000 candles per verzoek). */
+const GECKO: Record<string, { tf: 'minute' | 'hour' | 'day'; agg: number; limit: number }> = {
+  LIVE: { tf: 'minute', agg: 1, limit: 30 },
+  '1U': { tf: 'minute', agg: 1, limit: 60 },
+  '1D': { tf: 'minute', agg: 15, limit: 96 },
+  '1W': { tf: 'hour', agg: 4, limit: 42 },
+  '1M': { tf: 'hour', agg: 12, limit: 60 },
+  '1J': { tf: 'day', agg: 1, limit: 365 },
+  ALLES: { tf: 'day', agg: 1, limit: 1000 },
+};
+
+/** Meest liquide pool van een token (DexScreener), nodig voor GeckoTerminal. */
+function bestPool(mint: string): Promise<string | null> {
+  return cached(`dexpool:${mint}`, 6 * 3600_000, async () => {
+    const r = await fetchJson<{ pairs?: DexPair[] }>(`https://api.dexscreener.com/latest/dex/tokens/${mint}`);
+    const pairs = (r.pairs ?? []).filter((p) => p.chainId === 'solana' && p.baseToken.address === mint && p.pairAddress);
+    pairs.sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0));
+    return pairs[0]?.pairAddress ?? null;
+  });
+}
+
+async function geckoCandles(mint: string, range: string): Promise<Candle[]> {
+  const g = GECKO[range] ?? GECKO['1D'];
+  const pool = await bestPool(mint);
+  if (!pool) return [];
+  const fx = await eurPerUsd();
+  const d = await fetchJson<{ data?: { attributes?: { ohlcv_list?: number[][] } } }>(
+    `https://api.geckoterminal.com/api/v2/networks/solana/pools/${pool}/ohlcv/${g.tf}` +
+      `?aggregate=${g.agg}&limit=${g.limit}&currency=usd&token=${mint}`,
+    { headers: { accept: 'application/json' } },
+  );
+  return (d.data?.attributes?.ohlcv_list ?? [])
+    .map(([t, o, h, l, c]) => ({ t, o: o * fx, h: h * fx, l: l * fx, c: c * fx }))
+    .sort((a, b) => a.t - b.t); // GeckoTerminal levert nieuwste eerst
+}
+
 export function candles(mint: string, range: string): Promise<Candle[]> {
   const r = RANGES[range] ?? RANGES['1D'];
   return cached(`c:${mint}:${range}`, range === 'LIVE' ? 10_000 : 60_000, async () => {
-    if (!hasBirdeye()) return []; // DexScreener heeft geen gratis OHLCV-API
+    if (!hasBirdeye()) {
+      return geckoCandles(mint, range).catch((e) => {
+        console.error('geckoCandles', e);
+        return [];
+      });
+    }
     const now = Math.floor(Date.now() / 1000);
     const d = await birdeye<{ items?: Obj[] }>(
       `/defi/ohlcv?address=${mint}&type=${r.type}&time_from=${now - r.seconds}&time_to=${now}`,

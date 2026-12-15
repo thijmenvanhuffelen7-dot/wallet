@@ -44,7 +44,7 @@ src/
   lib/backend.ts              callFn(name, body, {auth}) → Supabase Edge Function (+ Privy token)
   lib/solana.ts               Connection via RPC-proxy, buildTransfer, sendSigned, confirm (polling)
   lib/simulate.ts             simulateTransaction → balanswijzigingen, onbekende programma's, drain-check
-  lib/jupiter.ts              quote + swap-tx + fee-account-check
+  lib/jupiter.ts              quote + swap-tx + fee-account-check (via server-proxy als die een key heeft)
   lib/tx.ts                   useSendTransaction(): biometrie → Privy sign → versturen
   lib/push.ts                 Expo push token registreren
   sentry.ts                   Sentry-init (alleen met DSN), scrubt adressen, reportError()
@@ -59,7 +59,9 @@ supabase/
   functions/_shared/          http, helius, market (Birdeye/DexScreener), privy (JWT), db,
                               guard (Privy-login verplicht + rate limit via rate_limit_hit() in Postgres)
   functions/rpc               JSON-RPC proxy naar Helius (allowlist van methodes)
+  functions/jupiter           proxy naar Jupiter Swap API v1 met JUPITER_API_KEY (503 NO_KEY → app gaat keyless direct)
   functions/portfolio|activity|nfts|market|profile|helius-webhook
+  functions/_shared/staking   echte JupSOL-APY uit de stake pool (of Sanctum met SANCTUM_API_KEY)
 ```
 
 ## Designregels

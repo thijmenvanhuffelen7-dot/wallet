@@ -25,7 +25,7 @@ const PERSIST_KEYS = new Set(['portfolio', 'activity', 'nfts', 'market']);
 export const persistOptions = {
   persister: createAsyncStoragePersister({ storage: AsyncStorage, key: 'orbit.query-cache.v1', throttleTime: 2000 }),
   maxAge: DAY,
-  buster: '1',
+  buster: '2', // '2': activiteit is nu per pagina (infinite query)
   dehydrateOptions: {
     shouldDehydrateQuery: (q: Query) => q.state.status === 'success' && PERSIST_KEYS.has(String(q.queryKey[0])),
   },

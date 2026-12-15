@@ -49,6 +49,11 @@ export function formatPct(value: number): string {
   return `${sign}${value.toLocaleString('nl-NL', { maximumFractionDigits: 2, minimumFractionDigits: 2 })}%`;
 }
 
+/** Rendement per jaar: "7,4%" (één decimaal, geen plusteken). */
+export function formatApy(pct: number): string {
+  return `${pct.toLocaleString('nl-NL', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}%`;
+}
+
 export function formatCompact(valueEur: number): string {
   const symbol = fiat === 'USD' ? '$' : '€';
   return symbol + new Intl.NumberFormat('nl-NL', { notation: 'compact', maximumFractionDigits: 1 }).format(toFiat(valueEur));

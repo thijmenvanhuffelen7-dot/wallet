@@ -1,6 +1,6 @@
-// Scherm 10 – Activiteit: Helius Enhanced Transactions via Supabase.
+// Scherm 10 – Activiteit: Helius Enhanced Transactions via Supabase, per 50 bijgeladen bij het scrollen.
 import * as Linking from 'expo-linking';
-import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useActivity } from '../../src/api/hooks';
 import { useManualRefresh } from '../../src/query';
 import { QueryState } from '../../src/components/ui';
@@ -25,7 +25,7 @@ function dayLabel(iso: string): string {
 export default function ActivityScreen() {
   const query = useActivity();
   const { refreshing, onRefresh } = useManualRefresh(query.refetch);
-  const activity = query.data ?? [];
+  const activity = query.items;
   const sections = Object.values(
     activity.reduce<Record<string, { title: string; data: Activity[] }>>((acc, a) => {
       const key = dayLabel(a.date);
@@ -48,6 +48,19 @@ export default function ActivityScreen() {
         )
       }
       stickySectionHeadersEnabled={false}
+      onEndReachedThreshold={0.5}
+      onEndReached={() => {
+        if (query.hasNextPage && !query.isFetchingNextPage) query.fetchNextPage();
+      }}
+      ListFooterComponent={
+        query.isFetchingNextPage ? (
+          <ActivityIndicator color={colors.accent} style={{ marginVertical: space.xl }} />
+        ) : query.isFetchNextPageError ? (
+          <Pressable onPress={() => query.fetchNextPage()} style={{ paddingVertical: space.xl, alignItems: 'center' }}>
+            <Text style={[type.body, { color: colors.accent }]}>Oudere transacties opnieuw laden</Text>
+          </Pressable>
+        ) : undefined
+      }
       renderSectionHeader={({ section }) => <Text style={[type.label, styles.section]}>{section.title}</Text>}
       renderItem={({ item }) => (
         <Pressable

@@ -1,6 +1,6 @@
 // Transactiegeschiedenis via Helius Enhanced Transactions, vertaald naar simpele items.
 import { apiBase, rpc, type DasAsset } from '../_shared/helius.ts';
-import { cached, env, fetchJson, handler, requireAddress } from '../_shared/http.ts';
+import { cached, env, fetchJson, handler, HttpError, requireAddress } from '../_shared/http.ts';
 import { guard } from '../_shared/guard.ts';
 
 type EnhancedTx = {
@@ -26,6 +26,9 @@ type Activity = {
   failed?: boolean;
 };
 
+const PAGE = 50;
+const SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
+
 const nl = (n: number) => n.toLocaleString('nl-NL', { maximumFractionDigits: n < 1 ? 6 : 4 });
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
@@ -46,10 +49,23 @@ Deno.serve(
   handler(async (body, req) => {
     await guard(req, 'activity', 30);
     const address = requireAddress(body.address);
+    const before = body.before === undefined || body.before === null ? null : String(body.before);
+    if (before !== null && !SIGNATURE.test(before)) throw new HttpError(400, 'Ongeldige cursor');
     const key = env('HELIUS_API_KEY');
-    const txs = await cached(`act:${address}`, 3_000, () =>
-      fetchJson<EnhancedTx[]>(`${apiBase()}/v0/addresses/${address}/transactions?api-key=${key}&limit=50`),
+    const qs = new URLSearchParams({
+      'api-key': key,
+      limit: String(PAGE),
+      commitment: 'confirmed', // nieuwe transacties direct zichtbaar
+      // Ook transacties die alleen je token-accounts raken (bv. iemand stuurt je USDC naar je bestaande
+      // token-account): zonder dit ontbreken veel binnenkomende token-overboekingen.
+      'token-accounts': 'balanceChanged',
+    });
+    if (before) qs.set('before-signature', before);
+    const txs = await cached(`act:${address}:${before ?? ''}`, before ? 60_000 : 3_000, () =>
+      fetchJson<EnhancedTx[]>(`${apiBase()}/v0/addresses/${address}/transactions?${qs}`),
     );
+    // Cursor voor de volgende pagina: laatste ruwe transactie (ook als we die als spam overslaan).
+    const next = txs.length >= PAGE ? txs[txs.length - 1].signature : null;
     const sym = await symbols(txs.flatMap((t) => (t.tokenTransfers ?? []).map((x) => x.mint)));
     const symOf = (mint: string) => sym[mint] ?? short(mint);
 
@@ -128,6 +144,6 @@ Deno.serve(
       });
     }
 
-    return { items };
+    return { items, next };
   }),
 );
