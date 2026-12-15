@@ -27,7 +27,7 @@
 <style>
 :root {
   --p-bg: #0a0a0b; --p-surface: #121214; --p-ink: #f2f4f6; --p-muted: #8f8f98;
-  --p-accent: #89cff0; --p-accent-ink: #0a0a0b; --p-action: #89cff0; --p-action-ink: #0a0a0b;
+  --p-accent: #ff7a1a; --p-accent-ink: #0a0a0b; --p-action: #ff7a1a; --p-action-ink: #0a0a0b;
   --p-inv-bg: #f2f4f6; --p-inv-surface: #dfe1e3; --p-inv-ink: #0a0a0b; --p-inv-muted: #575759;
   --p-inv-accent: #0a0a0b; --p-inv-accent-ink: #f2f4f6; --p-inv-action: #0a0a0b; --p-inv-action-ink: #f2f4f6;
   --font-display: "Host Grotesk", system-ui, sans-serif;
@@ -48,7 +48,7 @@
 <link rel="modulepreload" href="assets/moments/iris-opens/moment.js">
 <!-- page CSS: alleen binnen de visuals (de telefoons met echte app-schermen) en één --p-h per kaartgroep -->
 <style>
-  .logo-ring { width: 24px; height: 24px; flex: none; }
+  .logo-ring { width: 30px; height: 30px; flex: none; }
   .device { position: relative; width: var(--dev-w, 300px); aspect-ratio: 390 / 844; border-radius: 40px; border: 1px solid rgba(242,244,246,.14); background: #000; overflow: hidden; }
   .device > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
   .hero__media.device-stage { display: flex; justify-content: center; align-items: flex-start; padding-top: 56px; overflow: hidden; }
@@ -85,14 +85,44 @@
 <!-- type: software (fintech-app, site-kind software)
      deal: hero split, nav nav-centre (nav-cards gedeeld, zonder foto's opnieuw: nav-centre), close close-type,
      footer footer-dark, rhythm space, buttons arrow, mark: het eigen Orbit-logo van de klant (ring), grounds paper/topglow niet gebruikt,
-     palette: de eigen merkkleuren van de app (start.mjs brand: #0a0a0b, accent #89cff0), type host (Host Grotesk + JetBrains Mono),
+     palette: de eigen merkkleuren van de app (start.mjs brand: #0a0a0b, accent #ff7a1a), type host (Host Grotesk + JetBrains Mono),
      effect grain-gradient in het hero-kader, data-ground sky
      moments: iris-opens op #simulatie (de eigen sectie op een andere ondergrond) -->
 
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top">Naar de inhoud</a>
-    <a class="nav__logo" href="#top"><svg class="logo-ring" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="40" fill="#89CFF0"/><circle cx="42" cy="42" r="17" fill="#0A0A0B"/></svg>Orbit</a>
+    <a class="nav__logo" href="#top"><svg class="logo-ring" viewBox="0 0 512 512" aria-hidden="true"><defs>
+    <clipPath id="nav1-orbit-front"><rect x="-300" y="0" width="600" height="200"/></clipPath>
+    <clipPath id="nav1-orbit-body"><path d="M256 136
+    C286 136 312 140 334 146 C354 122 372 104 392 88 C398 84 404 88 403 96
+    C401 122 398 148 392 172 C412 200 422 238 422 282
+    C422 370 350 418 256 418 C162 418 90 370 90 282
+    C90 238 100 200 120 172 C114 148 111 122 109 96
+    C108 88 114 84 120 88 C140 104 158 122 178 146
+    C200 140 226 136 256 136 Z"/></clipPath>
+  </defs>
+  <g transform="translate(256 336) rotate(-20)">
+    <ellipse rx="196" ry="50" fill="none" stroke="#FFFFFF" stroke-width="24"/>
+  </g>
+  <path fill="#FF7A1A" d="M256 136
+    C286 136 312 140 334 146 C354 122 372 104 392 88 C398 84 404 88 403 96
+    C401 122 398 148 392 172 C412 200 422 238 422 282
+    C422 370 350 418 256 418 C162 418 90 370 90 282
+    C90 238 100 200 120 172 C114 148 111 122 109 96
+    C108 88 114 84 120 88 C140 104 158 122 178 146
+    C200 140 226 136 256 136 Z"/>
+  <circle cx="200" cy="256" r="60" fill="#FFFFFF"/>
+  <circle cx="312" cy="256" r="60" fill="#FFFFFF"/>
+  <circle cx="200" cy="256" r="26" fill="#0B0B0F"/>
+  <circle cx="312" cy="256" r="26" fill="#0B0B0F"/>
+  <path fill="#0B0B0F" d="M236 306 L276 306 C279 306 281 309 279 312 L259 340 C258 342 254 342 253 340 L233 312 C231 309 233 306 236 306 Z"/>
+  <g clip-path="url(#nav1-orbit-body)"><g transform="translate(256 336) rotate(-20)" clip-path="url(#nav1-orbit-front)">
+    <ellipse rx="196" ry="50" fill="none" stroke="#0B0B0F" stroke-width="44"/>
+  </g></g>
+  <g transform="translate(256 336) rotate(-20)" clip-path="url(#nav1-orbit-front)">
+    <ellipse rx="196" ry="50" fill="none" stroke="#FFFFFF" stroke-width="24"/>
+  </g></svg>Orbit</a>
     <nav class="nav__links" aria-label="Hoofdmenu">
       <div class="nav__item">
         <a class="nav__link" href="#functies">Functies <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
@@ -272,7 +302,37 @@
     <div class="closing__links">
       <div class="grid">
         <div class="span-4 stack-4">
-          <a class="nav__logo" href="#top"><svg class="logo-ring" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="40" fill="#89CFF0"/><circle cx="42" cy="42" r="17" fill="#0A0A0B"/></svg>Orbit</a>
+          <a class="nav__logo" href="#top"><svg class="logo-ring" viewBox="0 0 512 512" aria-hidden="true"><defs>
+    <clipPath id="nav2-orbit-front"><rect x="-300" y="0" width="600" height="200"/></clipPath>
+    <clipPath id="nav2-orbit-body"><path d="M256 136
+    C286 136 312 140 334 146 C354 122 372 104 392 88 C398 84 404 88 403 96
+    C401 122 398 148 392 172 C412 200 422 238 422 282
+    C422 370 350 418 256 418 C162 418 90 370 90 282
+    C90 238 100 200 120 172 C114 148 111 122 109 96
+    C108 88 114 84 120 88 C140 104 158 122 178 146
+    C200 140 226 136 256 136 Z"/></clipPath>
+  </defs>
+  <g transform="translate(256 336) rotate(-20)">
+    <ellipse rx="196" ry="50" fill="none" stroke="#FFFFFF" stroke-width="24"/>
+  </g>
+  <path fill="#FF7A1A" d="M256 136
+    C286 136 312 140 334 146 C354 122 372 104 392 88 C398 84 404 88 403 96
+    C401 122 398 148 392 172 C412 200 422 238 422 282
+    C422 370 350 418 256 418 C162 418 90 370 90 282
+    C90 238 100 200 120 172 C114 148 111 122 109 96
+    C108 88 114 84 120 88 C140 104 158 122 178 146
+    C200 140 226 136 256 136 Z"/>
+  <circle cx="200" cy="256" r="60" fill="#FFFFFF"/>
+  <circle cx="312" cy="256" r="60" fill="#FFFFFF"/>
+  <circle cx="200" cy="256" r="26" fill="#0B0B0F"/>
+  <circle cx="312" cy="256" r="26" fill="#0B0B0F"/>
+  <path fill="#0B0B0F" d="M236 306 L276 306 C279 306 281 309 279 312 L259 340 C258 342 254 342 253 340 L233 312 C231 309 233 306 236 306 Z"/>
+  <g clip-path="url(#nav2-orbit-body)"><g transform="translate(256 336) rotate(-20)" clip-path="url(#nav2-orbit-front)">
+    <ellipse rx="196" ry="50" fill="none" stroke="#0B0B0F" stroke-width="44"/>
+  </g></g>
+  <g transform="translate(256 336) rotate(-20)" clip-path="url(#nav2-orbit-front)">
+    <ellipse rx="196" ry="50" fill="none" stroke="#FFFFFF" stroke-width="24"/>
+  </g></svg>Orbit</a>
           <p class="footer__lede">Een Solana-wallet voor iPhone en Android.</p>
         </div>
         <div class="span-2 start-9 footer__col"><h3>App</h3><ul><li><a href="#app">Schermen</a></li><li><a href="#functies">Functies</a></li><li><a href="#stappen">Beginnen</a></li></ul></div>

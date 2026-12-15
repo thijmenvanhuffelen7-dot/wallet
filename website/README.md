@@ -6,7 +6,7 @@ App-schermen in `img/` zijn echte screenshots van de Orbit-app in demo-modus.
 Lokaal bekijken: `cd website && python3 -m http.server 8000` en open http://localhost:8000
 
 Deal (door de skill geloot): hero split, nav-centre, close-type, footer-dark, ritme space, knoppen arrow,
-eigen merkkleuren (#0a0a0b, accent #89cff0), lettertype Host Grotesk, effect grain-gradient, moment iris-opens.
+eigen merkkleuren (#0a0a0b, accent #ff7a1a), lettertype Host Grotesk, effect grain-gradient, moment iris-opens.
 
 ## Status
 Eindcontrole van tasteskill (`gate.mjs`): **GATE: PASS** (ronde 2 van 3), met 2 waivers (zie `waivers.json`):

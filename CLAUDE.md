@@ -48,6 +48,7 @@ src/
   lib/jupiter.ts              quote + swap-tx + fee-account-check (via server-proxy als die een key heeft)
   lib/tx.ts                   useSendTransaction(): biometrie → Privy sign → versturen
   lib/push.ts                 Expo push token registreren
+  components/OrbitLogo.tsx    het uil-logo (bron: assets/logo.svg)
   sentry.ts                   Sentry-init (alleen met DSN), scrubt adressen, reportError()
   query.ts                    QueryClient, cache op schijf (alleen publieke chain-data), AppState-pauze,
                               useManualRefresh, refreshAfterTx
@@ -67,7 +68,7 @@ supabase/
 
 ## Designregels
 - Achtergrond `#000000`, kaarten `#121214` met rand `#1F1F24`, hoeken 26 px
-- Accent `#89CFF0` (actieve tab, primaire knop, +-knop, links), tekst erop `#0A0A0A`
+- Accent `#FF7A1A` (oranje, uit het uil-logo) (actieve tab, primaire knop, +-knop, links), tekst erop `#0A0A0A`
 - Tekst `#FFFFFF`, secundair `#8F8F98`; winst `#5BD86A`, verlies `#FF5A4E`
 - Inter: saldo 62 extrabold, koppen 26 extrabold, lijsten 18; knoppen = pills 56 px
 - **Niet**: Phantom-logo's/teksten, gloed, sparkles, gradients
