@@ -2,6 +2,7 @@
 // Beveiligd met de Authorization-header die je in Helius instelt (= secret HELIUS_WEBHOOK_SECRET).
 import { db } from '../_shared/db.ts';
 import { rpc, type DasAsset } from '../_shared/helius.ts';
+import { safeEqual } from '../_shared/http.ts';
 
 type EnhancedTx = {
   signature: string;
@@ -19,15 +20,6 @@ async function symbolOf(mint: string): Promise<string> {
   } catch {
     return 'tokens';
   }
-}
-
-/** Vergelijking in constante tijd, zodat het secret niet via responstijden te raden is. */
-function safeEqual(a: string, b: string): boolean {
-  const x = new TextEncoder().encode(a);
-  const y = new TextEncoder().encode(b);
-  let diff = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return diff === 0;
 }
 
 Deno.serve(async (req) => {

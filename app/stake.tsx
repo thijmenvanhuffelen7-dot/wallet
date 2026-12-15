@@ -24,7 +24,7 @@ export default function Stake() {
         <Text style={type.h1}>Laat je SOL voor je werken</Text>
         <Text style={[type.body, { color: colors.textSecondary, lineHeight: 23 }]}>
           Je ruilt SOL in voor JupSOL. JupSOL groeit elk Solana-tijdvak (ongeveer elke 2 dagen) in waarde ten opzichte van SOL,
-          gemiddeld zo'n {staking.apy.toLocaleString('nl-NL')}% per jaar. Terug naar SOL kan altijd direct.
+          gemiddeld zo&apos;n {staking.apy.toLocaleString('nl-NL')}% per jaar. Terug naar SOL kan altijd direct.
         </Text>
 
         <Card>

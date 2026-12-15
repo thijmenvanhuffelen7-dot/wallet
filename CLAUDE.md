@@ -80,6 +80,10 @@ supabase/
 - Test op **devnet**; Jupiter (swap/stake) werkt alleen op mainnet.
 - Elke Edge Function begint met `guard(req, naam, maxPerMinuut)` (behalve `helius-webhook`, die checkt zijn
   eigen secret). De app stuurt het Privy-token mee in `callFn` én in de RPC-`fetch` van `getConnection()`.
+- `guard()` faalt dicht: zonder `PRIVY_APP_ID` → 503 (alleen `ALLOW_ANONYMOUS=true` lokaal zet login uit); DB weg →
+  noodlimiet in geheugen. Niet terugdraaien naar fail-open.
+- `simulate()` meldt ook eigenaarswissel van token-accounts (als verlies) en Approve/close-authority (`grantsAccess`).
+- CI (`.github/workflows/ci.yml`) draait typecheck, lint, Jest, Deno-tests en `scripts/check-secrets.sh`.
 - Voorwaarden inhoudelijk gewijzigd → `TERMS_VERSION` in `src/config.ts` verhogen.
 - Docs voor livegang: `docs/STORE-REVIEW.md`, `docs/voorwaarden-concept.md`, `docs/privacy-concept.md` (concepten).
 
@@ -97,6 +101,10 @@ npm install && npm run setup     # .env aanmaken + check
 npx expo start --go              # demo in Expo Go
 npx expo start --dev-client      # met development build (Privy, camera, Face ID)
 npm run typecheck
+npm run lint                     # ESLint (expo), 0 waarschuwingen toegestaan
+npm test                         # Jest (jest-expo): src/**/__tests__
+npm run test:functions           # Deno-tests Edge Functions (deno nodig)
+npm run check                    # typecheck + lint + test (zelfde als CI)
 npm run build:dev                # EAS development build
 npm run deploy:supabase -- <ref> # database + functies + secrets live
 ```

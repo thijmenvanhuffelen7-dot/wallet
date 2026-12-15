@@ -1,0 +1,21 @@
+{
+  "tasks": {
+    "test": "deno test --allow-env --allow-net=registry.npmjs.org --no-check=remote _shared rpc",
+    "check": "deno check */index.ts",
+    "lint": "deno lint"
+  },
+  "lint": {
+    "rules": {
+      "exclude": [
+        "no-explicit-any",
+        "no-import-prefix",
+        "require-await"
+      ]
+    }
+  },
+  "fmt": {
+    "lineWidth": 140,
+    "singleQuote": true
+  },
+  "lock": false
+}
