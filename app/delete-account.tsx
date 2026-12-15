@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePortfolio } from '../src/api/hooks';
 import { useAuth } from '../src/auth';
 import { Warning } from '../src/components/SimulationCard';
-import { Button, Card, Header } from '../src/components/ui';
+import { Button, Card, friendlyError, Header } from '../src/components/ui';
 import { hasBackend, isDemo } from '../src/config';
 import { formatEur } from '../src/format';
 import { callFn } from '../src/lib/backend';
@@ -36,7 +36,7 @@ export default function DeleteAccount() {
       router.dismissAll();
       router.replace('/');
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -47,7 +47,9 @@ export default function DeleteAccount() {
       <Header title="Account verwijderen" />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.lg }} keyboardShouldPersistTaps="handled">
-          <Text style={type.h1}>Weet je het zeker?</Text>
+          <Text style={type.h1} accessibilityRole="header">
+            Weet je het zeker?
+          </Text>
           <Text style={[type.body, { color: colors.textSecondary, lineHeight: 23 }]}>
             Dit verwijdert je Orbit-account, je @username, je adresboek en je login. <Text style={{ color: colors.text, fontFamily: fonts.bold }}>Ook je wallet is daarna niet meer te openen.</Text>{' '}
             Dit kan niet ongedaan worden gemaakt.
@@ -70,11 +72,16 @@ export default function DeleteAccount() {
               autoCapitalize="characters"
               autoCorrect={false}
               placeholder={CONFIRM_WORD}
-              placeholderTextColor={colors.border}
-              style={styles.input}
+              placeholderTextColor={colors.textSecondary}
+              accessibilityLabel={`Typ ${CONFIRM_WORD} om te bevestigen`}
+              style={[styles.input, text.trim().toUpperCase() === CONFIRM_WORD && { borderColor: colors.loss }]}
             />
           </Card>
-          {error && <Text style={[type.small, { color: colors.loss }]}>{error}</Text>}
+          {error && (
+            <Text style={[type.small, { color: colors.loss }]} accessibilityRole="alert">
+              {error}
+            </Text>
+          )}
         </ScrollView>
         <View style={{ padding: space.xl, gap: space.md }}>
           <Button
@@ -83,6 +90,8 @@ export default function DeleteAccount() {
             disabled={text.trim().toUpperCase() !== CONFIRM_WORD}
             loading={busy}
             onPress={remove}
+            haptic
+            hint="Verwijdert je account en wallet voorgoed"
             style={{ borderColor: colors.loss }}
           />
           <Button label="Annuleren" onPress={() => router.back()} />

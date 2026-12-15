@@ -1,10 +1,24 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
+import { formatEur } from '../format';
 import type { Candle } from '../types';
 import { colors } from '../theme';
 
-export function CandleChart({ candles, height = 220 }: { candles: Candle[]; height?: number }) {
+/** Korte samenvatting voor schermlezers: een grafiek is anders onzichtbaar voor VoiceOver/TalkBack. */
+export function describeCandles(candles: Candle[], rangeLabel?: string): string {
+  if (candles.length === 0) return 'Geen koersgegevens';
+  const first = candles[0].o;
+  const last = candles[candles.length - 1].c;
+  const max = Math.max(...candles.map((c) => c.h));
+  const min = Math.min(...candles.map((c) => c.l));
+  const pct = first > 0 ? ((last - first) / first) * 100 : 0;
+  const dir = pct >= 0 ? 'gestegen' : 'gedaald';
+  const pctText = Math.abs(pct).toLocaleString('nl-NL', { maximumFractionDigits: 1 });
+  return `Koersgrafiek${rangeLabel ? ` ${rangeLabel}` : ''}: ${dir} ${pctText} procent, van ${formatEur(first)} naar ${formatEur(last)}. Hoogste ${formatEur(max)}, laagste ${formatEur(min)}.`;
+}
+
+export function CandleChart({ candles, height = 220, rangeLabel }: { candles: Candle[]; height?: number; rangeLabel?: string }) {
   const [width, setWidth] = useState(0);
   if (candles.length === 0) return <View style={{ height }} />;
   const max = Math.max(...candles.map((c) => c.h));
@@ -14,7 +28,13 @@ export function CandleChart({ candles, height = 220 }: { candles: Candle[]; heig
   const bodyW = Math.max(2, step * 0.62);
 
   return (
-    <View style={{ height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View
+      style={{ height }}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={describeCandles(candles, rangeLabel)}
+    >
       {width > 0 && (
         <Svg width={width} height={height}>
           {candles.map((c, i) => {

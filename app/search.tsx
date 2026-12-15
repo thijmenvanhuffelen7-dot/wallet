@@ -5,8 +5,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, Vi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePortfolio, useTokenSearch, useTrending } from '../src/api/hooks';
 import { Icon } from '../src/components/Icon';
-import { EmptyState } from '../src/components/TokenRow';
-import { ChangeText, CircleButton, TokenIcon } from '../src/components/ui';
+import { ChangeText, CircleButton, EmptyState, ErrorState, SkeletonList, TokenIcon } from '../src/components/ui';
 import { formatEur } from '../src/format';
 import type { MarketToken } from '../src/types';
 import { colors, fonts, radius, space, type } from '../src/theme';
@@ -35,21 +34,48 @@ export default function Search() {
             placeholder="Zoek in Orbit"
             placeholderTextColor={colors.textSecondary}
             autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+            accessibilityLabel="Zoek tokens"
             style={styles.text}
           />
-          {remote.isFetching && <ActivityIndicator color={colors.accent} size="small" />}
+          {remote.isFetching && <ActivityIndicator color={colors.accent} size="small" accessibilityLabel="Zoeken" />}
         </View>
-        <CircleButton icon="close" onPress={() => router.back()} />
+        <CircleButton icon="close" label="Zoeken sluiten" onPress={() => router.back()} />
       </View>
       <FlatList
         data={results}
         keyExtractor={(t) => t.mint}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: space.lg }}
-        ListHeaderComponent={!query ? <Text style={[type.label, { marginBottom: space.sm }]}>Jouw tokens en trending</Text> : undefined}
-        ListEmptyComponent={query.length >= 2 && !remote.isFetching ? <EmptyState text={`Niets gevonden voor "${q}"`} /> : undefined}
+        keyboardDismissMode="on-drag"
+        ListHeaderComponent={
+          !query ? (
+            <Text style={[type.label, { marginBottom: space.sm }]} accessibilityRole="header">
+              Jouw tokens en trending
+            </Text>
+          ) : undefined
+        }
+        ListEmptyComponent={
+          query.length >= 2 && remote.error ? (
+            <ErrorState error={remote.error} onRetry={() => remote.refetch()} title="Zoeken mislukt" />
+          ) : query.length >= 2 && !remote.isFetching ? (
+            <EmptyState icon="search" title="Niets gevonden" text={`Geen tokens voor "${q.trim()}". Probeer een symbool of plak een mint-adres.`} />
+          ) : (query && remote.isFetching) || (!query && (portfolio.isLoading || trending.isLoading)) ? (
+            <SkeletonList rows={6} />
+          ) : query.length === 1 ? (
+            <EmptyState text="Typ nog een teken om te zoeken." />
+          ) : undefined
+        }
         renderItem={({ item }) => (
-          <Pressable style={styles.row} onPress={() => router.replace(`/token/${item.mint}`)}>
+          <Pressable
+            style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+            onPress={() => router.replace(`/token/${item.mint}`)}
+            accessibilityRole="button"
+            accessibilityLabel={`${item.name}, ${item.symbol}, ${formatEur(item.priceEur)}`}
+            accessibilityHint="Opent details"
+          >
             <TokenIcon symbol={item.symbol} color={item.color} logo={item.logo} size={40} />
             <View style={{ flex: 1 }}>
               <Text style={type.list} numberOfLines={1}>{item.name}</Text>
