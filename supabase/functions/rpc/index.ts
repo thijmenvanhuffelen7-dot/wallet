@@ -1,35 +1,9 @@
 // JSON-RPC proxy naar Helius. De app praat via @solana/web3.js met deze URL; de Helius-key blijft hier.
-// Alleen methodes die een wallet nodig heeft zijn toegestaan.
+// Welke methodes mogen staat in calls.ts (allowlist, bewust zonder getProgramAccounts).
 import { guard, enforceRateLimit } from '../_shared/guard.ts';
 import { corsHeaders, HttpError } from '../_shared/http.ts';
 import { rpcUrl } from '../_shared/helius.ts';
-
-const ALLOWED = new Set([
-  'getAccountInfo',
-  'getBalance',
-  'getBlockHeight',
-  'getFeeForMessage',
-  'getLatestBlockhash',
-  'getMinimumBalanceForRentExemption',
-  'getMultipleAccounts',
-  'getParsedAccountInfo',
-  'getProgramAccounts',
-  'getRecentPrioritizationFees',
-  'getSignatureStatuses',
-  'getSignaturesForAddress',
-  'getSlot',
-  'getTokenAccountBalance',
-  'getTokenAccountsByOwner',
-  'getTransaction',
-  'isBlockhashValid',
-  'sendTransaction',
-  'simulateTransaction',
-  'getEpochInfo',
-  'getVersion',
-  'getGenesisHash',
-]);
-
-type RpcReq = { jsonrpc: string; id: unknown; method: string; params?: unknown };
+import { parseCalls } from './calls.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -44,21 +18,16 @@ Deno.serve(async (req) => {
     return Response.json({ error: e instanceof Error ? e.message : 'Fout' }, { status, headers: corsHeaders });
   }
 
-  let body: RpcReq | RpcReq[];
-  try {
-    body = await req.json();
-  } catch {
-    return new Response('Ongeldige JSON', { status: 400, headers: corsHeaders });
-  }
-  const calls = Array.isArray(body) ? body : [body];
-  if (calls.length > 50) return new Response('Te veel calls', { status: 400, headers: corsHeaders });
-  const blocked = calls.find((c) => !ALLOWED.has(c.method));
-  if (blocked) {
+  const body: unknown = await req.json().catch(() => undefined);
+  const parsed = parseCalls(body);
+  if ('error' in parsed) return new Response(parsed.error, { status: 400, headers: corsHeaders });
+  if ('blocked' in parsed) {
     return Response.json(
-      { jsonrpc: '2.0', id: blocked.id, error: { code: -32601, message: `Methode niet toegestaan: ${blocked.method}` } },
+      { jsonrpc: '2.0', id: parsed.blocked.id, error: { code: -32601, message: `Methode niet toegestaan: ${parsed.blocked.method}` } },
       { headers: corsHeaders },
     );
   }
+  const { calls } = parsed;
 
   // Extra limiet op versturen: 120 per minuut: de app zendt een tx bij drukte elke 2,5 s opnieuw uit, dat moet passen.
   const sends = calls.filter((c) => c.method === 'sendTransaction').length;

@@ -19,6 +19,7 @@ Fase 1, 2 en het grootste deel van 3 zijn gebouwd. Zonder keys in `.env` draait 
 ```
 index.ts                 entry: polyfills (Buffer, Privy-crypto) → expo-router
 metro.config.js          `jose` → browser-build (nodig voor Privy)
+plugins/withLocalXcode.js  prebuild: Node-pad + Sentry-upload uit voor Xcode; ORBIT_APPLE_PERSONAL_TEAM / ORBIT_IOS_BUNDLE_ID
 app/                     Expo Router routes
   index.tsx              1  Welkom (Google/Apple/e-mail)
   login.tsx              2  E-mailcode
@@ -44,7 +45,7 @@ src/
   lib/backend.ts              callFn(name, body, {auth}) → Supabase Edge Function (+ Privy token)
   lib/solana.ts               Connection via RPC-proxy, buildTransfer, sendSigned, confirm (polling)
   lib/simulate.ts             simulateTransaction → balanswijzigingen, onbekende programma's, drain-check
-  lib/jupiter.ts              quote + swap-tx + fee-account-check
+  lib/jupiter.ts              quote + swap-tx + fee-account-check (via server-proxy als die een key heeft)
   lib/tx.ts                   useSendTransaction(): biometrie → Privy sign → versturen
   lib/push.ts                 Expo push token registreren
   sentry.ts                   Sentry-init (alleen met DSN), scrubt adressen, reportError()
@@ -59,7 +60,9 @@ supabase/
   functions/_shared/          http, helius, market (Birdeye/DexScreener), privy (JWT), db,
                               guard (Privy-login verplicht + rate limit via rate_limit_hit() in Postgres)
   functions/rpc               JSON-RPC proxy naar Helius (allowlist van methodes)
+  functions/jupiter           proxy naar Jupiter Swap API v1 met JUPITER_API_KEY (503 NO_KEY → app gaat keyless direct)
   functions/portfolio|activity|nfts|market|profile|helius-webhook
+  functions/_shared/staking   echte JupSOL-APY uit de stake pool (of Sanctum met SANCTUM_API_KEY)
 ```
 
 ## Designregels
@@ -80,6 +83,10 @@ supabase/
 - Test op **devnet**; Jupiter (swap/stake) werkt alleen op mainnet.
 - Elke Edge Function begint met `guard(req, naam, maxPerMinuut)` (behalve `helius-webhook`, die checkt zijn
   eigen secret). De app stuurt het Privy-token mee in `callFn` én in de RPC-`fetch` van `getConnection()`.
+- `guard()` faalt dicht: zonder `PRIVY_APP_ID` → 503 (alleen `ALLOW_ANONYMOUS=true` lokaal zet login uit); DB weg →
+  noodlimiet in geheugen. Niet terugdraaien naar fail-open.
+- `simulate()` meldt ook eigenaarswissel van token-accounts (als verlies) en Approve/close-authority (`grantsAccess`).
+- CI (`.github/workflows/ci.yml`) draait typecheck, lint, Jest, Deno-tests en `scripts/check-secrets.sh`.
 - Voorwaarden inhoudelijk gewijzigd → `TERMS_VERSION` in `src/config.ts` verhogen.
 - Docs voor livegang: `docs/STORE-REVIEW.md`, `docs/voorwaarden-concept.md`, `docs/privacy-concept.md` (concepten).
 
@@ -97,7 +104,12 @@ npm install && npm run setup     # .env aanmaken + check
 npx expo start --go              # demo in Expo Go
 npx expo start --dev-client      # met development build (Privy, camera, Face ID)
 npm run typecheck
+npm run lint                     # ESLint (expo), 0 waarschuwingen toegestaan
+npm test                         # Jest (jest-expo): src/**/__tests__
+npm run test:functions           # Deno-tests Edge Functions (deno nodig)
+npm run check                    # typecheck + lint + test (zelfde als CI)
 npm run build:dev                # EAS development build
+npx expo prebuild -p ios --clean # ios/ + Orbit.xcworkspace voor Xcode (zie docs/XCODE.md)
 npm run deploy:supabase -- <ref> # database + functies + secrets live
 ```
 `@solana/web3.js` moet op **1.x** blijven (Privy en spl-token verwachten 1.x). `.npmrc` heeft

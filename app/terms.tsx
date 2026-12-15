@@ -1,4 +1,5 @@
 // Voorwaarden en risico's accepteren. Verplicht na de eerste login en na elke nieuwe TERMS_VERSION.
+import * as Haptics from 'expo-haptics';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -6,7 +7,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../src/auth';
 import { Icon } from '../src/components/Icon';
-import { Button, Card } from '../src/components/ui';
+import { Button, Card, FadeIn, friendlyError } from '../src/components/ui';
 import { config, hasBackend, termsKey, TERMS_VERSION } from '../src/config';
 import { callFn } from '../src/lib/backend';
 import { useSettings } from '../src/settings';
@@ -22,7 +23,16 @@ const RISKS = [
 
 function Check({ checked, onPress, children }: { checked: boolean; onPress: () => void; children: React.ReactNode }) {
   return (
-    <Pressable onPress={onPress} style={styles.check} accessibilityRole="checkbox" accessibilityState={{ checked }}>
+    <Pressable
+      onPress={() => {
+        Haptics.selectionAsync().catch(() => {});
+        onPress();
+      }}
+      hitSlop={6}
+      style={({ pressed }) => [styles.check, pressed && { opacity: 0.75 }]}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+    >
       <View style={[styles.box, checked && { backgroundColor: colors.accent, borderColor: colors.accent }]}>
         {checked && <Icon name="check" size={16} color={colors.onAccent} strokeWidth={3} />}
       </View>
@@ -48,7 +58,7 @@ export default function Terms() {
       if (user) update({ acceptedTerms: termsKey(user.id) });
       router.replace('/home');
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -56,7 +66,11 @@ export default function Terms() {
 
   const link = (label: string, url: string) =>
     url ? (
-      <Text style={{ color: colors.accent, fontFamily: fonts.semibold }} onPress={() => Linking.openURL(url)}>
+      <Text
+        style={{ color: colors.accent, fontFamily: fonts.semibold, textDecorationLine: 'underline' }}
+        onPress={() => Linking.openURL(url)}
+        accessibilityRole="link"
+      >
         {label}
       </Text>
     ) : (
@@ -66,30 +80,47 @@ export default function Terms() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.lg }}>
-        <Text style={type.h1}>Voordat je begint</Text>
+        <FadeIn style={{ gap: space.lg }}>
+        <View style={styles.badge}>
+          <Icon name="lock" size={22} color={colors.accent} />
+        </View>
+        <Text style={type.h1} accessibilityRole="header">
+          Voordat je begint
+        </Text>
         <Text style={[type.body, { color: colors.textSecondary, lineHeight: 23 }]}>
           Lees dit even goed. Het gaat om je eigen geld.
         </Text>
 
         <Card style={{ gap: space.md }}>
           {RISKS.map((r) => (
-            <View key={r} style={{ flexDirection: 'row', gap: space.md }}>
+            <View key={r} style={{ flexDirection: 'row', gap: space.md }} accessible>
               <Text style={[type.body, { color: colors.accent }]}>•</Text>
               <Text style={[type.body, { flex: 1, fontSize: 15, lineHeight: 21 }]}>{r}</Text>
             </View>
           ))}
         </Card>
+        </FadeIn>
 
         <Check checked={risks} onPress={() => setRisks(!risks)}>
-          Ik begrijp deze risico's.
+          Ik begrijp deze risico&apos;s.
         </Check>
         <Check checked={terms} onPress={() => setTerms(!terms)}>
           Ik ga akkoord met de {link('gebruiksvoorwaarden', config.termsUrl)} en heb de {link('privacyverklaring', config.privacyUrl)} gelezen.
         </Check>
-        {error && <Text style={[type.small, { color: colors.loss }]}>{error}</Text>}
+        {error && (
+          <Text style={[type.small, { color: colors.loss }]} accessibilityRole="alert">
+            {error}
+          </Text>
+        )}
       </ScrollView>
       <View style={{ padding: space.xl, gap: space.md }}>
-        <Button label="Akkoord en verder" disabled={!risks || !terms} loading={busy} onPress={accept} />
+        <Button
+          label="Akkoord en verder"
+          disabled={!risks || !terms}
+          loading={busy}
+          onPress={accept}
+          hint={!risks || !terms ? 'Vink eerst beide vakjes aan' : undefined}
+        />
         <Button label="Uitloggen" variant="secondary" onPress={() => logout().then(() => router.replace('/'))} />
       </View>
     </SafeAreaView>
@@ -97,6 +128,16 @@ export default function Terms() {
 }
 
 const styles = StyleSheet.create({
+  badge: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   check: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   box: {
     width: 24,

@@ -1,11 +1,12 @@
 // Data-hooks. Met Supabase in .env → echte data via Edge Functions; anders mockdata.
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAddress, useAuth } from '../auth';
 import { hasBackend } from '../config';
 import { setUsdPerEur } from '../format';
 import { callFn } from '../lib/backend';
 import * as mock from '../mock';
-import type { Activity, Candle, Contact, MarketToken, Nft, Portfolio, Profile, Range } from '../types';
+import type { Activity, ActivityPage, Candle, Contact, MarketToken, Nft, Portfolio, Profile, Range, StakingApy } from '../types';
 
 const delay = <T,>(v: T, ms = 250) => new Promise<T>((r) => setTimeout(() => r(v), ms));
 
@@ -23,13 +24,34 @@ export function usePortfolio() {
   });
 }
 
+/** Transactiegeschiedenis, per 50 opgehaald; `fetchNextPage()` laadt oudere transacties. */
 export function useActivity() {
   const address = useAddress();
-  return useQuery({
+  const query = useInfiniteQuery({
     queryKey: ['activity', address],
     enabled: !!address,
-    queryFn: async (): Promise<Activity[]> =>
-      hasBackend ? (await callFn<{ items: Activity[] }>('activity', { address })).items : delay(mock.activity),
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }): Promise<ActivityPage> =>
+      hasBackend
+        ? callFn<ActivityPage>('activity', { address, before: pageParam })
+        : delay({ items: mock.activity, next: null }),
+    getNextPageParam: (last) => last.next,
+    maxPages: 20, // 1000 transacties in geheugen is ruim genoeg
+  });
+  const pages = query.data?.pages;
+  const items: Activity[] = useMemo(() => pages?.flatMap((p) => p.items) ?? [], [pages]);
+  return { ...query, items };
+}
+
+/** Echt staking-rendement van JupSOL (uit de chain of Sanctum). null = onbekend (bv. devnet). */
+export function useStakingApy() {
+  return useQuery({
+    queryKey: ['market', 'stakingApy'],
+    staleTime: 60 * 60_000,
+    queryFn: async (): Promise<StakingApy | null> =>
+      hasBackend
+        ? callFn<StakingApy | null>('market', { action: 'stakingApy' })
+        : delay({ mint: 'jupSoLaHXQiZZTSfEWMTRRgpnyFm8f6sZdosWBjx93v', apy: mock.staking.apy, source: 'demo', updatedAt: Date.now() }),
   });
 }
 

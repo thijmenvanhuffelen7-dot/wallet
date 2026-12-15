@@ -1,14 +1,14 @@
 // Lichtgewicht QR-code: kleine encoder + één SVG-path.
 // (react-native-qrcode-svg trok via zijn logo-functie een complete CSS-parser van ~800 KB mee.)
-import qrcode from 'qrcode-generator';
+import createQr from 'qrcode-generator';
 import { memo, useMemo } from 'react';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-type Props = { value: string; size: number; color?: string; background?: string };
+type Props = { value: string; size: number; color?: string; background?: string; label?: string };
 
-export const QrCode = memo(function QrCode({ value, size, color = '#000000', background = '#FFFFFF' }: Props) {
+export const QrCode = memo(function QrCode({ value, size, color = '#000000', background = '#FFFFFF', label = 'QR-code' }: Props) {
   const { d, count } = useMemo(() => {
-    const qr = qrcode(0, 'M'); // 0 = automatisch de kleinste versie kiezen
+    const qr = createQr(0, 'M'); // 0 = automatisch de kleinste versie kiezen
     qr.addData(value, 'Byte');
     qr.make();
     const n = qr.getModuleCount();
@@ -30,7 +30,7 @@ export const QrCode = memo(function QrCode({ value, size, color = '#000000', bac
   }, [value]);
 
   return (
-    <Svg width={size} height={size} viewBox={`0 0 ${count} ${count}`}>
+    <Svg width={size} height={size} viewBox={`0 0 ${count} ${count}`} accessible accessibilityRole="image" accessibilityLabel={label}>
       <Rect width={count} height={count} fill={background} />
       <Path d={d} fill={color} />
     </Svg>

@@ -30,14 +30,24 @@ export type SimulationResult = {
   unknownPrograms: string[];
   /** true als (bijna) een volledig saldo de wallet verlaat */
   drains: boolean;
+  /** true als iemand anders rechten krijgt op een token-account van jou (delegate of close authority) */
+  grantsAccess: boolean;
   logs: string[];
 };
 
-function readTokenAccount(data: Buffer | Uint8Array | null | undefined): { mint: string; owner: string; amount: bigint } | null {
+type TokenAccount = { mint: string; owner: string; amount: bigint; delegate: string | null; closeAuthority: string | null };
+
+function readTokenAccount(data: Buffer | Uint8Array | null | undefined): TokenAccount | null {
   if (!data || data.length < AccountLayout.span) return null;
   try {
     const decoded = AccountLayout.decode(Buffer.from(data).subarray(0, AccountLayout.span));
-    return { mint: decoded.mint.toBase58(), owner: decoded.owner.toBase58(), amount: decoded.amount };
+    return {
+      mint: decoded.mint.toBase58(),
+      owner: decoded.owner.toBase58(),
+      amount: decoded.amount,
+      delegate: decoded.delegateOption ? decoded.delegate.toBase58() : null,
+      closeAuthority: decoded.closeAuthorityOption ? decoded.closeAuthority.toBase58() : null,
+    };
   } catch {
     return null;
   }
@@ -82,6 +92,7 @@ export async function simulate(tx: VersionedTransaction, owner: string): Promise
       changes: [],
       unknownPrograms,
       drains: false,
+      grantsAccess: false,
       logs,
     };
   }
@@ -91,6 +102,7 @@ export async function simulate(tx: VersionedTransaction, owner: string): Promise
   const solPost = postAccounts[0]?.lamports ?? solPre;
 
   const tokenDeltas = new Map<string, { pre: bigint; post: bigint }>();
+  let grantsAccess = false;
   watch.forEach((addr, i) => {
     if (addr === owner) return;
     const before = pre[i];
@@ -100,12 +112,22 @@ export async function simulate(tx: VersionedTransaction, owner: string): Promise
     const preTok = before && isTokenProgram(before.owner) ? readTokenAccount(before.data) : null;
     const postData = after?.data?.[0] ? Buffer.from(after.data[0], 'base64') : null;
     const postTok = after && isTokenProgram(after.owner) ? readTokenAccount(postData) : null;
-    const tok = postTok ?? preTok;
-    if (!tok || tok.owner !== owner) return;
-    const entry = tokenDeltas.get(tok.mint) ?? { pre: 0n, post: 0n };
-    entry.pre += preTok?.owner === owner ? preTok.amount : 0n;
-    entry.post += postTok?.owner === owner ? postTok.amount : 0n;
-    tokenDeltas.set(tok.mint, entry);
+    // Telt als "van jou" als het vóór óf na de transactie van jou is. Een eigenaarswissel (SetAuthority)
+    // laat het saldo staan maar maakt het van een ander: dat moet als verlies zichtbaar zijn.
+    const preMine = preTok?.owner === owner ? preTok : null;
+    const postMine = postTok?.owner === owner ? postTok : null;
+    const ref = preMine ?? postMine;
+    if (!ref) return;
+    const entry = tokenDeltas.get(ref.mint) ?? { pre: 0n, post: 0n };
+    entry.pre += preMine?.amount ?? 0n;
+    entry.post += postMine && postMine.mint === ref.mint ? postMine.amount : 0n;
+    tokenDeltas.set(ref.mint, entry);
+    // Approve / SetAuthority(CloseAccount): saldo verandert niet, maar een ander mag er later aan komen.
+    if (postMine) {
+      const newDelegate = postMine.delegate && postMine.delegate !== preMine?.delegate;
+      const newCloser = postMine.closeAuthority && postMine.closeAuthority !== owner && postMine.closeAuthority !== preMine?.closeAuthority;
+      if (newDelegate || newCloser) grantsAccess = true;
+    }
   });
 
   // Decimalen ophalen voor de gewijzigde mints.
@@ -132,5 +154,5 @@ export async function simulate(tx: VersionedTransaction, owner: string): Promise
     if (a > 0n && b * 10n < a) drains = true;
   }
 
-  return { ok: true, changes, unknownPrograms, drains, logs };
+  return { ok: true, changes, unknownPrograms, drains, grantsAccess, logs };
 }

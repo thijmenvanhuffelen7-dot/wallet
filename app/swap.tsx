@@ -3,7 +3,6 @@ import type { VersionedTransaction } from '@solana/web3.js';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -19,9 +18,9 @@ import { useMarketToken, usePortfolio, useTokenSearch } from '../src/api/hooks';
 import { useAddress } from '../src/auth';
 import { Icon } from '../src/components/Icon';
 import { SimulationCard, Warning } from '../src/components/SimulationCard';
-import { Button, Card, CircleButton, Divider, Header, Pill, Row, TokenIcon } from '../src/components/ui';
+import { Button, Card, CircleButton, Divider, EmptyState, friendlyError, Header, Pill, Row, Skeleton, TokenIcon } from '../src/components/ui';
 import { config, isDemo } from '../src/config';
-import { formatAmount, formatEur, normalizeAmount, parseAmount } from '../src/format';
+import { amountToInput, formatAmount, formatEur, normalizeAmount, parseAmount, sanitizeAmountInput } from '../src/format';
 import { buildSwapTransaction, getQuote, routeLabel, type QuoteResult } from '../src/lib/jupiter';
 import { simulate, type SimulationResult } from '../src/lib/simulate';
 import { fromRawAmount, getMintDecimals, SOL_MINT, toRawAmount } from '../src/lib/solana';
@@ -165,7 +164,7 @@ export default function Swap() {
       } catch (e) {
         if (controller.signal.aborted) return;
         setQuote(null);
-        setQuoteError(e instanceof Error ? e.message : String(e));
+        setQuoteError(friendlyError(e));
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -205,7 +204,7 @@ export default function Swap() {
       const sim = await simulate(tx, owner);
       setReview({ tx, sim, loading: false, error: null, builtAt: Date.now(), note });
     } catch (e) {
-      setReview({ tx: null, sim: null, loading: false, error: e instanceof Error ? e.message : String(e), builtAt: 0, note });
+      setReview({ tx: null, sim: null, loading: false, error: friendlyError(e), builtAt: 0, note });
     }
   }
 
@@ -228,7 +227,7 @@ export default function Swap() {
       setReview(null);
       router.replace('/success');
     } catch (e) {
-      setReview((r) => (r ? { ...r, error: e instanceof Error ? e.message : String(e) } : r));
+      setReview((r) => (r ? { ...r, error: friendlyError(e) } : r));
     } finally {
       setBusy(false);
     }
@@ -249,22 +248,27 @@ export default function Swap() {
             <View style={styles.line}>
               <TextInput
                 value={amountText}
-                onChangeText={(v) => setAmountText(v.replace(/[^0-9.,]/g, ''))}
+                onChangeText={(v) => setAmountText(sanitizeAmountInput(v, from.decimals ?? 9))}
                 placeholder="0"
                 placeholderTextColor={colors.textSecondary}
                 keyboardType="decimal-pad"
-                style={styles.amount}
+                accessibilityLabel={`Bedrag dat je betaalt in ${from.symbol}`}
+                style={[styles.amount, tooMuch && { color: colors.loss }]}
               />
-              <TokenButton token={from} onPress={() => setPicker('from')} />
+              <TokenButton token={from} side="Betalen met" onPress={() => setPicker('from')} />
             </View>
             <View style={styles.line}>
-              <Text style={[type.small, tooMuch && { color: colors.loss }]}>
+              <Text style={[type.small, tooMuch && { color: colors.loss }]} accessibilityLiveRegion="polite">
                 {tooMuch ? 'Onvoldoende saldo' : formatEur(amount * from.priceEur)}
               </Text>
               <Pressable
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`Saldo ${formatAmount(from.balance)} ${from.symbol}`}
+                accessibilityHint="Vult je maximale saldo in"
                 onPress={() => {
                   const max = from.mint === SOL_MINT ? Math.max(0, from.balance - 0.01) : from.balance;
-                  setAmountText(String(+max.toFixed(6)).replace('.', ','));
+                  setAmountText(amountToInput(max, Math.min(from.decimals ?? 6, 6)));
                 }}
               >
                 <Text style={[type.small, { color: colors.accent }]}>Saldo {formatAmount(from.balance)}</Text>
@@ -273,24 +277,46 @@ export default function Swap() {
           </Card>
 
           <View style={styles.flip}>
-            <CircleButton icon="swap" onPress={flip} />
+            <CircleButton icon="swap" label="Tokens omdraaien" onPress={flip} />
           </View>
 
           <Card>
             <Text style={type.label}>Je ontvangt</Text>
             <View style={styles.line}>
-              <Text style={[styles.amount, !quote && { color: colors.textSecondary }]} numberOfLines={1}>
-                {loading && !quoteFresh ? '…' : quote ? formatAmount(quote.outAmount, 6) : '0'}
-              </Text>
-              <TokenButton token={to} onPress={() => setPicker('to')} />
+              {loading && !quoteFresh ? (
+                <View style={{ flex: 1, paddingVertical: space.sm }} accessibilityLabel="Koers ophalen" accessibilityRole="progressbar">
+                  <Skeleton width="60%" height={36} radius={10} />
+                </View>
+              ) : (
+                <Text
+                  style={[styles.amount, !quote && { color: colors.textSecondary }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  accessibilityLabel={quote ? `Je ontvangt ongeveer ${formatAmount(quote.outAmount, 6)} ${to.symbol}` : undefined}
+                >
+                  {quote ? formatAmount(quote.outAmount, 6) : '0'}
+                </Text>
+              )}
+              <TokenButton token={to} side="Ontvangen in" onPress={() => setPicker('to')} />
             </View>
             <Text style={type.small}>{quote && to.priceEur ? formatEur(quote.outAmount * to.priceEur) : ' '}</Text>
           </Card>
 
           {quoteError && <Warning text={quoteError} />}
 
+          {loading && !quoteFresh && !quote && amount > 0 && (
+            <Card style={{ marginTop: space.md, gap: space.md }}>
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Skeleton width="30%" height={14} />
+                  <Skeleton width="38%" height={14} />
+                </View>
+              ))}
+            </Card>
+          )}
+
           {quote && (
-            <Card style={{ marginTop: space.md }}>
+            <Card style={{ marginTop: space.md, opacity: quoteFresh ? 1 : 0.55 }}>
               <Row label="Koers" value={`1 ${from.symbol} = ${formatAmount(quote.rate, 6)} ${to.symbol}`} />
               <Divider />
               <Row label="Route" value={`Jupiter · ${quote.route}`} />
@@ -311,7 +337,12 @@ export default function Swap() {
           )}
           {quote && quote.impactPct > 5 && <Warning text="Hoge prijsimpact: je krijgt flink minder dan de marktprijs." />}
 
-          <Text style={[type.label, { marginTop: space.xl, marginBottom: space.sm }]}>Slippage</Text>
+          <Text style={[type.label, { marginTop: space.xl, marginBottom: space.xs }]} accessibilityRole="header">
+            Slippage
+          </Text>
+          <Text style={[type.small, { fontSize: 12, marginBottom: space.sm }]}>
+            Hoeveel de koers mag afwijken voordat de swap wordt afgebroken.
+          </Text>
           <View style={{ flexDirection: 'row', gap: space.sm }}>
             {SLIPPAGES.map((s) => (
               <Pill key={s} small label={`${s.toLocaleString('nl-NL')}%`} active={slippage === s} onPress={() => setSlippage(s)} />
@@ -319,7 +350,12 @@ export default function Swap() {
           </View>
         </ScrollView>
         <View style={{ padding: space.xl }}>
-          <Button label="Controleren" disabled={!quoteFresh || tooMuch || devnetBlocked} onPress={() => startReview()} />
+          <Button
+            label={amount <= 0 ? 'Vul een bedrag in' : tooMuch ? 'Onvoldoende saldo' : 'Controleren'}
+            disabled={!quoteFresh || tooMuch || devnetBlocked}
+            loading={loading && amount > 0 && !tooMuch && !quoteFresh && !quoteError && !devnetBlocked && fromMint !== toMint}
+            onPress={() => startReview()}
+          />
         </View>
       </KeyboardAvoidingView>
 
@@ -327,13 +363,20 @@ export default function Swap() {
       <Modal visible={!!review} transparent animationType="slide" onRequestClose={() => {
           if (!busy) setReview(null);
         }}>
-        <Pressable style={styles.backdrop} onPress={() => !busy && setReview(null)} />
+        <Pressable style={styles.backdrop} onPress={() => !busy && setReview(null)} accessibilityRole="button" accessibilityLabel="Sluiten" />
         <View style={styles.sheet}>
-          <Text style={type.h1}>Bevestig swap</Text>
+          <View style={styles.grabber} />
+          <Text style={type.h1} accessibilityRole="header">
+            Bevestig swap
+          </Text>
           <Text style={[type.body, { color: colors.textSecondary, marginTop: space.xs }]}>
             {formatAmount(amount, 6)} {from.symbol} → ±{formatAmount(quote?.outAmount ?? 0, 6)} {to.symbol}
           </Text>
-          {review?.note && <Text style={[type.small, { color: colors.accent, marginTop: space.sm }]}>{review.note}</Text>}
+          {review?.note && (
+            <Text style={[type.small, { color: colors.accent, marginTop: space.sm }]} accessibilityLiveRegion="polite">
+              {review.note}
+            </Text>
+          )}
           <SimulationCard
             sim={review?.sim ?? null}
             loading={!!review?.loading}
@@ -394,21 +437,38 @@ function TokenPicker({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} />
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Sluiten" />
       <View style={styles.sheet}>
-        <Text style={[type.h1, { marginBottom: space.md }]}>Kies token</Text>
+        <View style={styles.grabber} />
+        <Text style={[type.h1, { marginBottom: space.md }]} accessibilityRole="header">
+          Kies token
+        </Text>
         <TextInput
           value={q}
           onChangeText={setQ}
           placeholder={allowSearch ? 'Zoek naam, symbool of adres' : 'Filter'}
           placeholderTextColor={colors.textSecondary}
           autoCapitalize="none"
+          autoCorrect={false}
+          clearButtonMode="while-editing"
+          accessibilityLabel={allowSearch ? 'Zoek token' : 'Filter tokens'}
           style={styles.search}
         />
-        {search.isFetching && <ActivityIndicator color={colors.accent} style={{ marginVertical: space.sm }} />}
         <ScrollView style={{ maxHeight: 400 }} keyboardShouldPersistTaps="handled">
+          {list.length === 0 && !search.isFetching && (
+            <EmptyState
+              icon="search"
+              text={q ? `Geen token gevonden voor "${q}".` : 'Je hebt nog geen tokens om mee te betalen.'}
+            />
+          )}
           {list.map((t) => (
-            <Pressable key={t.mint} style={styles.pickRow} onPress={() => onPick(t)}>
+            <Pressable
+              key={t.mint}
+              style={({ pressed }) => [styles.pickRow, pressed && { opacity: 0.7 }]}
+              onPress={() => onPick(t)}
+              accessibilityRole="button"
+              accessibilityLabel={`${t.symbol}, ${t.name}${t.balance > 0 ? `, saldo ${formatAmount(t.balance)}` : ''}`}
+            >
               <TokenIcon symbol={t.symbol} color={t.color} logo={t.logo} size={36} />
               <View style={{ flex: 1 }}>
                 <Text style={type.list}>{t.symbol}</Text>
@@ -417,15 +477,32 @@ function TokenPicker({
               {t.balance > 0 && <Text style={type.small}>{formatAmount(t.balance)}</Text>}
             </Pressable>
           ))}
+          {search.isFetching &&
+            [0, 1, 2].map((i) => (
+              <View key={`sk${i}`} style={styles.pickRow}>
+                <Skeleton width={36} height={36} radius={18} />
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Skeleton width="25%" height={16} />
+                  <Skeleton width="45%" height={12} />
+                </View>
+              </View>
+            ))}
         </ScrollView>
       </View>
     </Modal>
   );
 }
 
-function TokenButton({ token, onPress }: { token: SwapToken; onPress: () => void }) {
+function TokenButton({ token, onPress, side }: { token: SwapToken; onPress: () => void; side: string }) {
   return (
-    <Pressable onPress={onPress} style={styles.tokenBtn}>
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => [styles.tokenBtn, pressed && { opacity: 0.75 }]}
+      accessibilityRole="button"
+      accessibilityLabel={`${side} ${token.symbol}`}
+      accessibilityHint="Kies een andere token"
+    >
       <TokenIcon symbol={token.symbol} color={token.color} logo={token.logo} size={28} />
       <Text style={[type.list, { fontSize: 16 }]}>{token.symbol}</Text>
       <Icon name="chevron-down" size={16} color={colors.textSecondary} />
@@ -449,6 +526,7 @@ const styles = StyleSheet.create({
     height: 40,
   },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
+  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: space.lg },
   sheet: {
     backgroundColor: colors.card,
     borderTopLeftRadius: radius.card,

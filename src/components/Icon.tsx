@@ -20,14 +20,19 @@ export type IconName =
   | 'eye'
   | 'warning'
   | 'external'
-  | 'grid';
+  | 'grid'
+  | 'clock'
+  | 'image'
+  | 'wifi-off'
+  | 'lock';
 
 type Props = { name: IconName; size?: number; color?: string; strokeWidth?: number };
 
 export function Icon({ name, size = 22, color = colors.text, strokeWidth = 2 }: Props) {
   const p = { stroke: color, strokeWidth, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
+  // Iconen zijn decoratief: de knop of rij eromheen draagt het label voor schermlezers.
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {render(name, p, color)}
     </Svg>
   );
@@ -104,6 +109,30 @@ function render(name: IconName, p: object, color: string) {
       );
     case 'external':
       return <Path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" {...p} />;
+    case 'clock':
+      return (
+        <>
+          <Circle cx="12" cy="12" r="9" {...p} />
+          <Path d="M12 7v5l3 2" {...p} />
+        </>
+      );
+    case 'image':
+      return (
+        <>
+          <Rect x="3" y="4" width="18" height="16" rx="3" {...p} />
+          <Circle cx="9" cy="10" r="1.8" {...p} />
+          <Path d="M21 16l-5-5-9 9" {...p} />
+        </>
+      );
+    case 'wifi-off':
+      return <Path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2.3-1.7M2 9.5a15 15 0 0 1 4.3-2.7M22 9.5A15 15 0 0 0 11 5.1M12 20h.01" {...p} />;
+    case 'lock':
+      return (
+        <>
+          <Rect x="5" y="11" width="14" height="10" rx="2.5" {...p} />
+          <Path d="M8 11V8a4 4 0 0 1 8 0v3" {...p} />
+        </>
+      );
     case 'grid':
       return (
         <>

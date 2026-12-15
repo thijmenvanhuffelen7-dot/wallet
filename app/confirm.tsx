@@ -6,7 +6,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAddress } from '../src/auth';
 import { SimulationCard, Warning } from '../src/components/SimulationCard';
-import { Button, Card, Divider, Header, Row, TokenIcon } from '../src/components/ui';
+import { Button, Card, Divider, friendlyError, Header, Row, TokenIcon } from '../src/components/ui';
 import { config, isDemo } from '../src/config';
 import { formatAmount, formatEur, shortAddress } from '../src/format';
 import { simulate, type SimulationResult } from '../src/lib/simulate';
@@ -46,7 +46,7 @@ export default function Confirm() {
         const result = await simulate(built, owner);
         if (!cancelled) setSim(result);
       } catch (e) {
-        if (!cancelled) setPrepError(e instanceof Error ? e.message : String(e));
+        if (!cancelled) setPrepError(friendlyError(e));
       } finally {
         if (!cancelled) setPreparing(false);
       }
@@ -81,13 +81,15 @@ export default function Confirm() {
       refreshAfterTx();
       router.replace('/success');
     } catch (e) {
-      setSendError(e instanceof Error ? e.message : String(e));
+      setSendError(friendlyError(e));
     } finally {
       setBusy(false);
     }
   }
 
-  const blocked = !isDemo && (preparing || !!prepError || !tx);
+  // Hard regel: alleen ondertekenen als de simulatie gelukt is. Een mislukte simulatie = transactie zou falen
+  // (en kost dan alsnog netwerkkosten), of er klopt iets niet.
+  const blocked = !isDemo && (preparing || !!prepError || !tx || !sim?.ok);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -95,7 +97,13 @@ export default function Confirm() {
       <ScrollView contentContainerStyle={{ padding: space.xl }}>
         <View style={{ alignItems: 'center', gap: space.sm, marginBottom: space.lg }}>
           <TokenIcon symbol={draft.symbol} color={draft.color} logo={draft.logo} size={56} />
-          <Text style={[type.balance, { fontSize: 36, textAlign: 'center' }]} adjustsFontSizeToFit numberOfLines={2}>
+          <Text
+            style={[type.balance, { fontSize: 36, textAlign: 'center' }]}
+            adjustsFontSizeToFit
+            numberOfLines={2}
+            accessibilityRole="header"
+            accessibilityLabel={`${label} versturen`}
+          >
             {label}
           </Text>
           {!draft.nftName && <Text style={type.small}>≈ {formatEur(amountNum * draft.priceEur)}</Text>}
@@ -122,7 +130,18 @@ export default function Confirm() {
         </Text>
       </ScrollView>
       <View style={{ padding: space.xl, gap: space.md }}>
-        <Button label="Versturen" loading={busy} disabled={blocked} onPress={send} />
+        {!isDemo && preparing && (
+          <Text style={[type.small, { textAlign: 'center' }]} accessibilityLiveRegion="polite">
+            Even controleren wat deze transactie doet…
+          </Text>
+        )}
+        <Button
+          label="Versturen"
+          loading={busy}
+          disabled={blocked}
+          onPress={send}
+          hint={blocked ? 'Kan pas als de simulatie gelukt is' : 'Bevestig met Face ID of je toegangscode'}
+        />
         <Button label="Annuleren" variant="secondary" disabled={busy} onPress={() => router.back()} />
       </View>
     </SafeAreaView>

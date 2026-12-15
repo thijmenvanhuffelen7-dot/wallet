@@ -2,6 +2,7 @@
 // Beveiligd met de Authorization-header die je in Helius instelt (= secret HELIUS_WEBHOOK_SECRET).
 import { db } from '../_shared/db.ts';
 import { rpc, type DasAsset } from '../_shared/helius.ts';
+import { safeEqual } from '../_shared/http.ts';
 
 type EnhancedTx = {
   signature: string;
@@ -23,7 +24,7 @@ async function symbolOf(mint: string): Promise<string> {
 
 Deno.serve(async (req) => {
   const secret = Deno.env.get('HELIUS_WEBHOOK_SECRET') ?? '';
-  if (!secret || req.headers.get('authorization') !== secret) return new Response('unauthorized', { status: 401 });
+  if (!secret || !safeEqual(req.headers.get('authorization') ?? '', secret)) return new Response('unauthorized', { status: 401 });
 
   const txs = (await req.json().catch(() => [])) as EnhancedTx[];
   if (!Array.isArray(txs) || !txs.length) return new Response('ok');

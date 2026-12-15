@@ -17,6 +17,9 @@ verify_jwt = false
 [functions.market]
 verify_jwt = false
 
+[functions.jupiter]
+verify_jwt = false
+
 [functions.profile]
 verify_jwt = false
 

@@ -7,7 +7,7 @@ import {
   usePrivy,
 } from '@privy-io/expo';
 import type { Transaction, VersionedTransaction } from '@solana/web3.js';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AuthContext, type AuthState } from './auth';
 import { config } from './config';
 import { clearQueryCache } from './query';
@@ -60,6 +60,8 @@ function Bridge({ children }: { children: ReactNode }) {
 
   // Vangnet: als createOnLogin niets deed, maak zelf de wallet aan.
   useEffect(() => {
+    // Start een async actie; de setState in createWallet is bedoeld (foutstatus resetten).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (user && solana.status === 'not-created') void createWallet();
   }, [user, solana.status, createWallet]);
 
@@ -77,8 +79,11 @@ function Bridge({ children }: { children: ReactNode }) {
 
   // Privy-hooks geven elke render nieuwe objecten terug. Via refs gebruiken we altijd de nieuwste versie,
   // zonder dat de context (en dus de hele app) bij elke render opnieuw rendert.
+  // Bijwerken in een layout-effect (vóór andere effects en vóór elke gebruikersactie), niet tijdens render.
   const latest = useRef({ oauth, email, logout, getAccessToken, wallet, createWallet });
-  latest.current = { oauth, email, logout, getAccessToken, wallet, createWallet };
+  useLayoutEffect(() => {
+    latest.current = { oauth, email, logout, getAccessToken, wallet, createWallet };
+  });
 
   const value = useMemo<AuthState>(
     () => ({
@@ -117,6 +122,8 @@ function Bridge({ children }: { children: ReactNode }) {
       },
       retryWallet: () => latest.current.createWallet(),
     }),
+    // Bewust user?.id i.p.v. user: Privy geeft elke render een nieuw user-object.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [isReady, user?.id, userEmail, walletAddress, walletStatus, walletError, solanaError, pendingEmail],
   );
 

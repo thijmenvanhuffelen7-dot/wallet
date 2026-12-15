@@ -43,8 +43,21 @@ Je ziet alle schermen met voorbeelddata en een balk "Demo-modus" bovenaan Home.
 ## 3. Birdeye (charts en marktdata, optioneel) – 5 min
 
 1. Account op **bds.birdeye.so** en kopieer de API key.
-2. Sla je dit over? Dan gebruikt de app automatisch **DexScreener** (gratis). Alleen de candlestick-chart blijft
-   dan leeg, de rest werkt wel.
+2. Sla je dit over? Dan gebruikt de app automatisch **Jupiter Price API** (met Jupiter-key, zie hieronder) en
+   **DexScreener** voor prijzen, en **GeckoTerminal** voor de grafieken. Alles werkt dan, alleen met wat lagere limieten.
+
+### Jupiter-key (aanbevolen, gratis) – 3 min
+
+1. Maak een key op **portal.jup.ag** (de gratis tier is genoeg om te beginnen).
+2. Zet hem in `supabase/.env` als `JUPITER_API_KEY`. Niet in de app-`.env`.
+3. Swaps lopen dan via je eigen Supabase-functie `jupiter` met jouw limiet, en prijzen van kleine tokens komen van Jupiter.
+   Zonder key roept de app Jupiter zelf keyless aan; dat werkt, maar met een lage limiet (ongeveer 1 verzoek per 2 s per toestel).
+
+### Staking-rendement
+
+Het rendement op het stake-scherm is echt: de server rekent het uit de JupSOL-stake-pool op de chain (groei van de
+wisselkoers JupSOL→SOL over het laatste tijdvak). Heb je een Sanctum-key, zet die dan als `SANCTUM_API_KEY`; dan
+gebruikt de server Sanctums gemiddelde over meerdere tijdvakken. Op devnet bestaat JupSOL niet en toont de app geen percentage.
 
 ---
 
@@ -163,6 +176,8 @@ en open je de **Orbit**-app op je telefoon (dus niet Expo Go).
 **Beveiliging die al aan staat:** elke backend-functie eist een geldige Privy-login en heeft een limiet per gebruiker
 per minuut (RPC 300, versturen 120, saldo/activiteit 30, NFT's 20, markt 90, profiel 40). Vreemden kunnen zo je
 Helius-tegoed niet opmaken. De limieten staan in `supabase/functions/*/index.ts` (`guard(req, naam, max)`).
+De controle faalt dicht: ontbreekt `PRIVY_APP_ID` in de Supabase-secrets, dan weigert elke functie (503). Is de
+database even weg, dan geldt een strengere noodlimiet per function-instance in plaats van géén limiet.
 
 ---
 
@@ -174,8 +189,10 @@ Helius-tegoed niet opmaken. De limieten staan in `supabase/functions/*/index.ts`
 | "Inloggen mislukt" bij Google/Apple | Check in Privy of de client met bundle ID `app.orbit.wallet` en scheme `orbit` bestaat (stap 1.4). |
 | Home blijft laden / "Externe dienst gaf fout" | Check `HELIUS_API_KEY` in Supabase-secrets en de logs: Supabase → Edge Functions → portfolio → Logs. |
 | "Server mist instelling X" | Die secret staat niet in Supabase. Vul `supabase/.env` aan en upload opnieuw. |
+| "Server is niet goed ingesteld (login ontbreekt)" | `PRIVY_APP_ID` staat niet als Supabase-secret. Zet hem en upload opnieuw. |
 | "Sessie verlopen" bij username of adresboek | `PRIVY_APP_ID` of `PRIVY_APP_SECRET` in Supabase klopt niet. |
-| Chart leeg | Geen Birdeye-key. DexScreener heeft geen gratis chartdata. |
+| Chart leeg | Token heeft geen pool op GeckoTerminal (heel nieuw of illiquide), of GeckoTerminal-limiet (30/min) geraakt. Met een Birdeye-key is dit stabieler. |
+| "Jupiter is even druk" bij swappen | Keyless limiet geraakt. Zet `JUPITER_API_KEY` in Supabase en deploy de functie `jupiter`. |
 | "Te veel verzoeken" | Rate limit geraakt. Normaal gebruik haalt dit niet; verhoog anders de limiet in `guard(...)`. |
 | Alles "Niet ingelogd" terwijl je Supabase wel invulde | De backend eist een Privy-login. Zonder Privy App ID in `.env` werkt de backend dus niet (laat dan Supabase leeg voor demo). Vul beide in. |
 | Saldo op devnet € 0 terwijl je SOL hebt | Klopt, devnet-SOL heeft geen prijs. Het aantal SOL moet wel kloppen. |
