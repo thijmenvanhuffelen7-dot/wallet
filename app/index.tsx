@@ -3,19 +3,10 @@ import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle } from 'react-native-svg';
 import { useAuth } from '../src/auth';
+import { OrbitLogo } from '../src/components/OrbitLogo';
 import { Button, FadeIn, friendlyError } from '../src/components/ui';
 import { colors, fonts, space, type } from '../src/theme';
-
-function Logo() {
-  return (
-    <Svg width={84} height={84} viewBox="0 0 84 84" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Circle cx="42" cy="42" r="40" fill={colors.accent} />
-      <Circle cx="42" cy="42" r="17" fill={colors.bg} />
-    </Svg>
-  );
-}
 
 export default function Welcome() {
   const { user, ready, loginWithProvider } = useAuth();
@@ -48,7 +39,7 @@ export default function Welcome() {
   return (
     <SafeAreaView style={styles.root}>
       <FadeIn style={styles.hero}>
-        <Logo />
+        <OrbitLogo size={112} />
         <Text style={styles.title} accessibilityRole="header">
           Orbit
         </Text>

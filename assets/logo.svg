@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <clipPath id="orbit-front"><rect x="-300" y="0" width="600" height="200"/></clipPath>
+    <clipPath id="orbit-body"><path d="M256 136
+    C286 136 312 140 334 146 C354 122 372 104 392 88 C398 84 404 88 403 96
+    C401 122 398 148 392 172 C412 200 422 238 422 282
+    C422 370 350 418 256 418 C162 418 90 370 90 282
+    C90 238 100 200 120 172 C114 148 111 122 109 96
+    C108 88 114 84 120 88 C140 104 158 122 178 146
+    C200 140 226 136 256 136 Z"/></clipPath>
+  </defs>
+  <g transform="translate(256 336) rotate(-20)">
+    <ellipse rx="196" ry="50" fill="none" stroke="#FFFFFF" stroke-width="24"/>
+  </g>
+  <path fill="#FF7A1A" d="M256 136
+    C286 136 312 140 334 146 C354 122 372 104 392 88 C398 84 404 88 403 96
+    C401 122 398 148 392 172 C412 200 422 238 422 282
+    C422 370 350 418 256 418 C162 418 90 370 90 282
+    C90 238 100 200 120 172 C114 148 111 122 109 96
+    C108 88 114 84 120 88 C140 104 158 122 178 146
+    C200 140 226 136 256 136 Z"/>
+  <circle cx="200" cy="256" r="60" fill="#FFFFFF"/>
+  <circle cx="312" cy="256" r="60" fill="#FFFFFF"/>
+  <circle cx="200" cy="256" r="26" fill="#0B0B0F"/>
+  <circle cx="312" cy="256" r="26" fill="#0B0B0F"/>
+  <path fill="#0B0B0F" d="M236 306 L276 306 C279 306 281 309 279 312 L259 340 C258 342 254 342 253 340 L233 312 C231 309 233 306 236 306 Z"/>
+  <g clip-path="url(#orbit-body)"><g transform="translate(256 336) rotate(-20)" clip-path="url(#orbit-front)">
+    <ellipse rx="196" ry="50" fill="none" stroke="#0B0B0F" stroke-width="44"/>
+  </g></g>
+  <g transform="translate(256 336) rotate(-20)" clip-path="url(#orbit-front)">
+    <ellipse rx="196" ry="50" fill="none" stroke="#FFFFFF" stroke-width="24"/>
+  </g>
+</svg>

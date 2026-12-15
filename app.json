@@ -35,6 +35,15 @@
     },
     "plugins": [
       "./plugins/withLocalXcode",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#000000"
+        }
+      ],
       "expo-router",
       "expo-font",
       [
@@ -57,7 +66,7 @@
       [
         "expo-notifications",
         {
-          "color": "#89CFF0"
+          "color": "#FF7A1A"
         }
       ],
       "react-native-quick-crypto",
