@@ -266,7 +266,7 @@ function usePulse(reduced: boolean) {
 }
 
 /** Grijs placeholder-blok dat zacht pulseert tijdens het laden. */
-export function Skeleton({ width, height, radius: r = 8, style }: { width?: number | `${number}%`; height: number; radius?: number; style?: StyleProp<ViewStyle> }) {
+export function Skeleton({ width, height, radius: r = 8, style }: { width?: number | `${number}%`; height?: number; radius?: number; style?: StyleProp<ViewStyle> }) {
   const reduced = useReducedMotion();
   usePulse(reduced);
   const opacity = reduced ? 0.6 : pulse.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0.9] });

@@ -4,9 +4,9 @@ import qrcode from 'qrcode-generator';
 import { memo, useMemo } from 'react';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-type Props = { value: string; size: number; color?: string; background?: string };
+type Props = { value: string; size: number; color?: string; background?: string; label?: string };
 
-export const QrCode = memo(function QrCode({ value, size, color = '#000000', background = '#FFFFFF' }: Props) {
+export const QrCode = memo(function QrCode({ value, size, color = '#000000', background = '#FFFFFF', label = 'QR-code' }: Props) {
   const { d, count } = useMemo(() => {
     const qr = qrcode(0, 'M'); // 0 = automatisch de kleinste versie kiezen
     qr.addData(value, 'Byte');
@@ -30,7 +30,7 @@ export const QrCode = memo(function QrCode({ value, size, color = '#000000', bac
   }, [value]);
 
   return (
-    <Svg width={size} height={size} viewBox={`0 0 ${count} ${count}`}>
+    <Svg width={size} height={size} viewBox={`0 0 ${count} ${count}`} accessible accessibilityRole="image" accessibilityLabel={label}>
       <Rect width={count} height={count} fill={background} />
       <Path d={d} fill={color} />
     </Svg>

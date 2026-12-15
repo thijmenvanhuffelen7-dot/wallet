@@ -13,14 +13,55 @@ import { shortAddress } from '../src/format';
 import { useSettings } from '../src/settings';
 import { colors, fonts, space, type } from '../src/theme';
 
-function Item({ label, value, onPress, right }: { label: string; value?: string; onPress?: () => void; right?: React.ReactNode }) {
+function Item({
+  label,
+  value,
+  onPress,
+  right,
+  hint,
+  danger,
+}: {
+  label: string;
+  value?: string;
+  onPress?: () => void;
+  right?: React.ReactNode;
+  hint?: string;
+  danger?: boolean;
+}) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={styles.item}>
-      <Text style={[type.body, { flex: 1 }]}>{label}</Text>
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [styles.item, pressed && { opacity: 0.6 }]}
+      accessible={!right}
+      accessibilityRole={onPress ? 'button' : 'text'}
+      accessibilityLabel={value ? `${label}: ${value}` : label}
+      accessibilityHint={hint}
+    >
+      <Text style={[type.body, { flex: 1 }, danger && { color: colors.loss }]}>{label}</Text>
       {value && <Text style={type.small}>{value}</Text>}
       {right ?? (onPress && <Icon name="chevron-right" size={18} color={colors.textSecondary} />)}
     </Pressable>
   );
+}
+
+function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <Switch
+      value={value}
+      onValueChange={onChange}
+      trackColor={{ true: colors.accent, false: colors.border }}
+      thumbColor={colors.text}
+      ios_backgroundColor={colors.border}
+      accessibilityLabel={label}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+    />
+  );
+}
+
+function Divider() {
+  return <View style={styles.divider} />;
 }
 
 export default function Settings() {
@@ -59,31 +100,43 @@ export default function Settings() {
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>{(username ?? user?.email ?? 'O').slice(0, 1).toUpperCase()}</Text>
           </View>
-          <Text style={type.h1}>{username ? `@${username}` : 'Geen username'}</Text>
+          <Text style={type.h1} accessibilityRole="header">
+            {username ? `@${username}` : 'Geen username'}
+          </Text>
           <Text style={type.small}>{user?.email ?? (user?.address ? shortAddress(user.address) : '')}</Text>
         </View>
 
-        <Text style={type.label}>Algemeen</Text>
+        <Text style={styles.sectionLabel} accessibilityRole="header">Algemeen</Text>
         <Card style={styles.group}>
           <Item label="Username" value={username ? `@${username}` : 'Kiezen'} onPress={() => router.push('/username')} />
+          <Divider />
           <Item
             label="Valuta"
-            value={settings.currency}
+            value={settings.currency === 'EUR' ? 'Euro (€)' : 'Dollar ($)'}
+            hint="Wisselt tussen euro en dollar"
             onPress={() => update({ currency: settings.currency === 'EUR' ? 'USD' : 'EUR' })}
           />
+          <Divider />
           <Item label="Adresboek" onPress={() => router.push('/contacts')} />
+          <Divider />
           <Item
             label="Spam verbergen"
-            right={<Switch value={settings.hideSpam} onValueChange={(v) => update({ hideSpam: v })} trackColor={{ true: colors.accent }} />}
+            right={<Toggle label="Spam verbergen" value={settings.hideSpam} onChange={(v) => update({ hideSpam: v })} />}
+          />
+          <Divider />
+          <Item
+            label="Saldo verbergen"
+            right={<Toggle label="Saldo verbergen" value={settings.hideBalance} onChange={(v) => update({ hideBalance: v })} />}
           />
         </Card>
 
-        <Text style={type.label}>Beveiliging</Text>
+        <Text style={styles.sectionLabel} accessibilityRole="header">Beveiliging</Text>
         <Card style={styles.group}>
           <Item
             label="Face ID / vingerafdruk bij transacties"
-            right={<Switch value={settings.biometrics} onValueChange={toggleBiometrics} trackColor={{ true: colors.accent }} />}
+            right={<Toggle label="Face ID of vingerafdruk bij transacties" value={settings.biometrics} onChange={toggleBiometrics} />}
           />
+          <Divider />
           <Item
             label="Privésleutel exporteren"
             onPress={() =>
@@ -93,17 +146,41 @@ export default function Settings() {
               )
             }
           />
-          {user?.address && <Item label="Bekijk wallet op Solscan" onPress={() => Linking.openURL(explorerAccount(user.address!))} />}
+          {user?.address && (
+            <>
+              <Divider />
+              <Item
+                label="Bekijk wallet op Solscan"
+                hint="Opent de browser"
+                right={<Icon name="external" size={18} color={colors.textSecondary} />}
+                onPress={() => Linking.openURL(explorerAccount(user.address!))}
+              />
+            </>
+          )}
         </Card>
 
-        <Text style={type.label}>Over</Text>
+        <Text style={styles.sectionLabel} accessibilityRole="header">Over</Text>
         <Card style={styles.group}>
-          {!!config.termsUrl && <Item label="Gebruiksvoorwaarden" onPress={() => Linking.openURL(config.termsUrl)} />}
-          {!!config.privacyUrl && <Item label="Privacyverklaring" onPress={() => Linking.openURL(config.privacyUrl)} />}
+          {!!config.termsUrl && (
+            <>
+              <Item label="Gebruiksvoorwaarden" onPress={() => Linking.openURL(config.termsUrl)} />
+              <Divider />
+            </>
+          )}
+          {!!config.privacyUrl && (
+            <>
+              <Item label="Privacyverklaring" onPress={() => Linking.openURL(config.privacyUrl)} />
+              <Divider />
+            </>
+          )}
           {!!config.supportEmail && (
-            <Item label="Contact & support" value={config.supportEmail} onPress={() => Linking.openURL(`mailto:${config.supportEmail}`)} />
+            <>
+              <Item label="Contact & support" value={config.supportEmail} onPress={() => Linking.openURL(`mailto:${config.supportEmail}`)} />
+              <Divider />
+            </>
           )}
           <Item label="Netwerk" value={config.cluster === 'devnet' ? 'Devnet' : 'Mainnet'} />
+          <Divider />
           <Item label="Modus" value={isDemo ? 'Demo' : 'Live'} />
         </Card>
 
@@ -117,7 +194,12 @@ export default function Settings() {
             router.replace('/');
           }}
         />
-        <Pressable onPress={() => router.push('/delete-account')} style={{ alignItems: 'center', paddingVertical: space.lg }}>
+        <Pressable
+          onPress={() => router.push('/delete-account')}
+          style={({ pressed }) => [{ alignItems: 'center', paddingVertical: space.lg }, pressed && { opacity: 0.6 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Account verwijderen"
+        >
           <Text style={[type.small, { color: colors.loss }]}>Account verwijderen</Text>
         </Pressable>
       </ScrollView>
@@ -140,5 +222,7 @@ const styles = StyleSheet.create({
   },
   avatarText: { fontFamily: fonts.extrabold, fontSize: 30, color: colors.accent },
   group: { paddingVertical: space.xs },
-  item: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.md, minHeight: 48 },
+  sectionLabel: { ...type.label, marginTop: space.sm, marginLeft: space.xs, textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 12 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.md, minHeight: 52 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
 });
