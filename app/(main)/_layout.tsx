@@ -80,7 +80,7 @@ export default function MainLayout() {
           <Icon name="search" color={colors.textSecondary} size={20} />
           <Text style={styles.searchText}>Zoek in Orbit</Text>
         </Pressable>
-        <CircleButton icon="plus" size={56} accent onPress={() => router.push('/swap')} />
+        <CircleButton icon="plus" label="Swappen" size={56} accent onPress={() => router.push('/swap')} />
       </View>
     </View>
   );

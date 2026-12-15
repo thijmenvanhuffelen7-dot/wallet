@@ -273,7 +273,7 @@ export default function Swap() {
           </Card>
 
           <View style={styles.flip}>
-            <CircleButton icon="swap" onPress={flip} />
+            <CircleButton icon="swap" label="Tokens omdraaien" onPress={flip} />
           </View>
 
           <Card>

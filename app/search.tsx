@@ -39,7 +39,7 @@ export default function Search() {
           />
           {remote.isFetching && <ActivityIndicator color={colors.accent} size="small" />}
         </View>
-        <CircleButton icon="close" onPress={() => router.back()} />
+        <CircleButton icon="close" label="Zoeken sluiten" onPress={() => router.back()} />
       </View>
       <FlatList
         data={results}

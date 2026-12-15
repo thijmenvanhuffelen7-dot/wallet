@@ -162,7 +162,7 @@ export default function Send() {
               autoCorrect={false}
               style={styles.input}
             />
-            <CircleButton icon="scan" size={44} onPress={openScanner} />
+            <CircleButton icon="scan" label="QR-code scannen" size={44} onPress={openScanner} />
           </View>
           {trimmed.length > 0 && !recipientOk && (
             <Text style={[type.small, { color: colors.loss }]}>Geen geldig Solana-adres, @naam of contact.</Text>
@@ -281,7 +281,7 @@ export default function Send() {
             onBarcodeScanned={({ data }) => onScanned(data)}
           />
           <SafeAreaView style={styles.scanOverlay} pointerEvents="box-none">
-            <CircleButton icon="close" onPress={() => setScanning(false)} />
+            <CircleButton icon="close" label="Scanner sluiten" onPress={() => setScanning(false)} />
             <Text style={[type.body, { textAlign: 'center' }]}>Richt op een QR-code van een Solana-adres</Text>
           </SafeAreaView>
         </View>
