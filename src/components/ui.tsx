@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useRef, useState as useStateRN, type ReactNode } from 'react';
+import { useEffect, useState as useStateRN, type ReactNode } from 'react';
 import { Image } from 'expo-image';
 import {
   AccessibilityInfo,
@@ -234,7 +234,7 @@ export function useReducedMotion(): boolean {
       alive = false;
       sub.remove();
     };
-  }, []);
+  }, [setReduced]);
   return reduced;
 }
 
@@ -309,7 +309,7 @@ export function SkeletonList({ rows = 5 }: { rows?: number }) {
 /** Laat inhoud zacht invagen en een paar pixels omhoog schuiven bij het verschijnen. */
 export function FadeIn({ children, delay = 0, style }: { children: ReactNode; delay?: number; style?: StyleProp<ViewStyle> }) {
   const reduced = useReducedMotion();
-  const v = useRef(new Animated.Value(0)).current;
+  const [v] = useStateRN(() => new Animated.Value(0));
   useEffect(() => {
     if (reduced) {
       v.setValue(1);

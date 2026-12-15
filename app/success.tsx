@@ -2,7 +2,7 @@
 import * as Haptics from 'expo-haptics';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../src/components/Icon';
@@ -14,12 +14,14 @@ import { colors, space, type } from '../src/theme';
 export default function Success() {
   const { result, setDraft, setResult } = useSendDraft();
   const reduced = useReducedMotion();
-  const scale = useRef(new Animated.Value(reduced ? 1 : 0.6)).current;
+  const [scale] = useState(() => new Animated.Value(reduced ? 1 : 0.6));
 
   const title = result?.title ?? 'Gelukt';
   useEffect(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     AccessibilityInfo.announceForAccessibility(`${title}. ${result?.subtitle ?? ''}`);
+    // Alleen bij binnenkomst: niet opnieuw aankondigen als het resultaat bij het sluiten wordt gewist.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

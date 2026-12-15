@@ -19,6 +19,7 @@ Fase 1, 2 en het grootste deel van 3 zijn gebouwd. Zonder keys in `.env` draait 
 ```
 index.ts                 entry: polyfills (Buffer, Privy-crypto) → expo-router
 metro.config.js          `jose` → browser-build (nodig voor Privy)
+plugins/withLocalXcode.js  prebuild: Node-pad + Sentry-upload uit voor Xcode; ORBIT_APPLE_PERSONAL_TEAM / ORBIT_IOS_BUNDLE_ID
 app/                     Expo Router routes
   index.tsx              1  Welkom (Google/Apple/e-mail)
   login.tsx              2  E-mailcode
@@ -108,6 +109,7 @@ npm test                         # Jest (jest-expo): src/**/__tests__
 npm run test:functions           # Deno-tests Edge Functions (deno nodig)
 npm run check                    # typecheck + lint + test (zelfde als CI)
 npm run build:dev                # EAS development build
+npx expo prebuild -p ios --clean # ios/ + Orbit.xcworkspace voor Xcode (zie docs/XCODE.md)
 npm run deploy:supabase -- <ref> # database + functies + secrets live
 ```
 `@solana/web3.js` moet op **1.x** blijven (Privy en spl-token verwachten 1.x). `.npmrc` heeft

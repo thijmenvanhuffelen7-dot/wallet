@@ -116,7 +116,7 @@ export default function Home() {
         <Pressable
           onPress={() => router.push('/stake')}
           accessibilityRole="button"
-          accessibilityLabel={`SOL staken, verdien ongeveer ${staking.apy.toLocaleString('nl-NL')} procent per jaar`}
+          accessibilityLabel={apy.data ? `SOL staken, verdien nu ongeveer ${formatApy(apy.data.apy)} per jaar` : 'SOL staken'}
           style={({ pressed }) => pressed && { opacity: 0.8 }}
         >
           <Card style={styles.card}>
