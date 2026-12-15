@@ -43,8 +43,21 @@ Je ziet alle schermen met voorbeelddata en een balk "Demo-modus" bovenaan Home.
 ## 3. Birdeye (charts en marktdata, optioneel) – 5 min
 
 1. Account op **bds.birdeye.so** en kopieer de API key.
-2. Sla je dit over? Dan gebruikt de app automatisch **DexScreener** (gratis). Alleen de candlestick-chart blijft
-   dan leeg, de rest werkt wel.
+2. Sla je dit over? Dan gebruikt de app automatisch **Jupiter Price API** (met Jupiter-key, zie hieronder) en
+   **DexScreener** voor prijzen, en **GeckoTerminal** voor de grafieken. Alles werkt dan, alleen met wat lagere limieten.
+
+### Jupiter-key (aanbevolen, gratis) – 3 min
+
+1. Maak een key op **portal.jup.ag** (de gratis tier is genoeg om te beginnen).
+2. Zet hem in `supabase/.env` als `JUPITER_API_KEY`. Niet in de app-`.env`.
+3. Swaps lopen dan via je eigen Supabase-functie `jupiter` met jouw limiet, en prijzen van kleine tokens komen van Jupiter.
+   Zonder key roept de app Jupiter zelf keyless aan; dat werkt, maar met een lage limiet (ongeveer 1 verzoek per 2 s per toestel).
+
+### Staking-rendement
+
+Het rendement op het stake-scherm is echt: de server rekent het uit de JupSOL-stake-pool op de chain (groei van de
+wisselkoers JupSOL→SOL over het laatste tijdvak). Heb je een Sanctum-key, zet die dan als `SANCTUM_API_KEY`; dan
+gebruikt de server Sanctums gemiddelde over meerdere tijdvakken. Op devnet bestaat JupSOL niet en toont de app geen percentage.
 
 ---
 
@@ -175,7 +188,8 @@ Helius-tegoed niet opmaken. De limieten staan in `supabase/functions/*/index.ts`
 | Home blijft laden / "Externe dienst gaf fout" | Check `HELIUS_API_KEY` in Supabase-secrets en de logs: Supabase → Edge Functions → portfolio → Logs. |
 | "Server mist instelling X" | Die secret staat niet in Supabase. Vul `supabase/.env` aan en upload opnieuw. |
 | "Sessie verlopen" bij username of adresboek | `PRIVY_APP_ID` of `PRIVY_APP_SECRET` in Supabase klopt niet. |
-| Chart leeg | Geen Birdeye-key. DexScreener heeft geen gratis chartdata. |
+| Chart leeg | Token heeft geen pool op GeckoTerminal (heel nieuw of illiquide), of GeckoTerminal-limiet (30/min) geraakt. Met een Birdeye-key is dit stabieler. |
+| "Jupiter is even druk" bij swappen | Keyless limiet geraakt. Zet `JUPITER_API_KEY` in Supabase en deploy de functie `jupiter`. |
 | "Te veel verzoeken" | Rate limit geraakt. Normaal gebruik haalt dit niet; verhoog anders de limiet in `guard(...)`. |
 | Alles "Niet ingelogd" terwijl je Supabase wel invulde | De backend eist een Privy-login. Zonder Privy App ID in `.env` werkt de backend dus niet (laat dan Supabase leeg voor demo). Vul beide in. |
 | Saldo op devnet € 0 terwijl je SOL hebt | Klopt, devnet-SOL heeft geen prijs. Het aantal SOL moet wel kloppen. |

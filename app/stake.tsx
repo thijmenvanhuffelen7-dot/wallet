@@ -3,19 +3,29 @@
 import { router } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { usePortfolio } from '../src/api/hooks';
+import { usePortfolio, useStakingApy } from '../src/api/hooks';
 import { Button, Card, Divider, Header, Row, TokenIcon } from '../src/components/ui';
-import { formatAmount, formatEur } from '../src/format';
+import { formatAmount, formatApy, formatEur } from '../src/format';
 import { SOL_MINT } from '../src/lib/solana';
-import { staking } from '../src/mock';
 import { colors, space, type } from '../src/theme';
 
 const JUPSOL_MINT = 'jupSoLaHXQiZZTSfEWMTRRgpnyFm8f6sZdosWBjx93v';
+
+const SOURCE: Record<string, string> = {
+  onchain: 'Berekend uit de JupSOL-pool over het laatste tijdvak',
+  sanctum: 'Gemiddelde van de laatste tijdvakken (Sanctum)',
+  demo: 'Voorbeeldwaarde (demo)',
+};
 
 export default function Stake() {
   const portfolio = usePortfolio();
   const sol = portfolio.data?.tokens.find((t) => t.mint === SOL_MINT);
   const jupsol = portfolio.data?.tokens.find((t) => t.mint === JUPSOL_MINT);
+  const apy = useStakingApy();
+  const apyText = apy.data ? formatApy(apy.data.apy) : null;
+  // Wat je JupSOL ongeveer per jaar oplevert, in je eigen valuta.
+  const stakedEur = (jupsol?.balance ?? 0) * (jupsol?.priceEur ?? 0);
+  const yearlyEur = apy.data && stakedEur > 0 ? stakedEur * (apy.data.apy / 100) : null;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -24,7 +34,7 @@ export default function Stake() {
         <Text style={type.h1}>Laat je SOL voor je werken</Text>
         <Text style={[type.body, { color: colors.textSecondary, lineHeight: 23 }]}>
           Je ruilt SOL in voor JupSOL. JupSOL groeit elk Solana-tijdvak (ongeveer elke 2 dagen) in waarde ten opzichte van SOL,
-          gemiddeld zo'n {staking.apy.toLocaleString('nl-NL')}% per jaar. Terug naar SOL kan altijd direct.
+          {apyText ? `op dit moment zo'n ${apyText} per jaar` : 'meestal enkele procenten per jaar'}. Terug naar SOL kan altijd direct.
         </Text>
 
         <Card>
@@ -39,13 +49,22 @@ export default function Stake() {
           <Divider />
           <Row label="Beschikbaar" value={`${formatAmount(sol?.balance ?? 0)} SOL`} />
           <Divider />
-          <Row label="Verwacht rendement" value={`± ${staking.apy.toLocaleString('nl-NL')}% per jaar`} />
+          <Row
+            label="Huidig rendement"
+            value={apyText ? `± ${apyText} per jaar` : apy.isLoading ? 'Laden…' : 'Niet beschikbaar'}
+          />
+          {yearlyEur !== null && (
+            <>
+              <Divider />
+              <Row label="Opbrengst per jaar (schatting)" value={`± ${formatEur(yearlyEur)}`} />
+            </>
+          )}
           <Divider />
           <Row label="Validators" value="Jupiter (via Sanctum)" />
         </Card>
 
         <Text style={[type.small, { fontSize: 12 }]}>
-          Rendement is niet gegarandeerd. Er geldt de gewone Orbit-swapfee. Risico: smart-contract-risico van het staking-protocol.
+          {apy.data ? `${SOURCE[apy.data.source] ?? ''}. ` : ''}Rendement is niet gegarandeerd en verandert per tijdvak. Er geldt de gewone Orbit-swapfee. Risico: smart-contract-risico van het staking-protocol.
         </Text>
       </ScrollView>
       <View style={{ padding: space.xl, gap: space.md }}>

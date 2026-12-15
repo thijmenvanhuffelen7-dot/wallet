@@ -5,14 +5,13 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { useNfts, usePortfolio } from '../../src/api/hooks';
+import { useNfts, usePortfolio, useStakingApy } from '../../src/api/hooks';
 import { useAddress } from '../../src/auth';
 import { Icon } from '../../src/components/Icon';
 import { EmptyState, TokenRow } from '../../src/components/TokenRow';
 import { Button, Card, DemoBanner, Pill, QueryState } from '../../src/components/ui';
 import { config, isDemo } from '../../src/config';
-import { formatEur, formatPct, shortAddress } from '../../src/format';
-import { staking } from '../../src/mock';
+import { formatApy, formatEur, formatPct, shortAddress } from '../../src/format';
 import { useManualRefresh } from '../../src/query';
 import { useSettings } from '../../src/settings';
 import type { Token } from '../../src/types';
@@ -25,6 +24,7 @@ export default function Home() {
   const address = useAddress();
   const portfolio = usePortfolio();
   const nfts = useNfts();
+  const apy = useStakingApy();
   const { settings, update } = useSettings();
   const [tab, setTab] = useState<'tokens' | 'nfts'>('tokens');
   const [copied, setCopied] = useState(false);
@@ -93,7 +93,9 @@ export default function Home() {
           <Card style={styles.card}>
             <View style={{ flex: 1 }}>
               <Text style={type.list}>SOL staken</Text>
-              <Text style={type.small}>Verdien ongeveer {staking.apy.toLocaleString('nl-NL')}% per jaar</Text>
+              <Text style={type.small}>
+                {apy.data ? `Verdien nu zo'n ${formatApy(apy.data.apy)} per jaar` : 'Laat je SOL rendement opleveren'}
+              </Text>
             </View>
             <Pill label="Bekijk" small active onPress={() => router.push('/stake')} />
           </Card>

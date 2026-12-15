@@ -38,6 +38,17 @@ export type Activity = {
   failed?: boolean;
 };
 
+export type ActivityPage = { items: Activity[]; next: string | null };
+
+export type StakingApy = {
+  mint: string;
+  /** Procent per jaar, bv. 7.4 */
+  apy: number;
+  source: 'sanctum' | 'onchain' | 'demo';
+  epoch?: number;
+  updatedAt: number;
+};
+
 export type Nft = {
   id: string; // asset id / mint
   name: string;
