@@ -52,7 +52,13 @@
     "viem": "^2.58.8"
   },
   "devDependencies": {
+    "@react-native/jest-preset": "^0.88.1",
+    "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
+    "jest": "^30.5.2",
+    "jest-expo": "~58.0.16",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -62,9 +68,23 @@
     "web": "expo start --web",
     "setup": "node scripts/setup.js",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint",
+    "lint": "expo lint --max-warnings 0",
     "deploy:supabase": "bash scripts/deploy-supabase.sh",
-    "build:dev": "npx eas-cli@latest build --profile development"
+    "build:dev": "npx eas-cli@latest build --profile development",
+    "test": "jest",
+    "test:functions": "cd supabase/functions && deno task test",
+    "check": "npm run typecheck && npm run lint && npm test"
   },
-  "private": true
+  "private": true,
+  "jest": {
+    "preset": "jest-expo",
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/supabase/",
+      "/website/"
+    ],
+    "transformIgnorePatterns": [
+      "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|@sentry/react-native|uuid|rpc-websockets))"
+    ]
+  }
 }

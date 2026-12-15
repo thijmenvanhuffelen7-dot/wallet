@@ -1,7 +1,7 @@
 // Scherm 5 – Versturen: adres / @naam / contact / QR, token, bedrag met MAX.
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { resolveUsername, useContacts, useNfts, usePortfolio } from '../src/api/hooks';
@@ -39,10 +39,6 @@ export default function Send() {
   const [resolving, setResolving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
-
-  useEffect(() => {
-    if (!mint && tokens[0]) setMint(tokens[0].mint);
-  }, [mint, tokens]);
 
   const token = tokens.find((t) => t.mint === mint) ?? tokens[0];
   const amount = nft ? 1 : parseAmount(amountText);

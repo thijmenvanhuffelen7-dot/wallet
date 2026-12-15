@@ -4,7 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { focusManager, QueryClient, type Query } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -49,15 +49,19 @@ if (Platform.OS !== 'web') {
  */
 export function useManualRefresh(...refetchers: (() => Promise<unknown>)[]) {
   const [refreshing, setRefreshing] = useState(false);
+  // Nieuwste refetch-functies via een ref, zodat onRefresh stabiel blijft (geen nieuwe prop voor RefreshControl).
+  const latest = useRef(refetchers);
+  useEffect(() => {
+    latest.current = refetchers;
+  });
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await Promise.all(refetchers.map((r) => r()));
+      await Promise.all(latest.current.map((r) => r()));
     } finally {
       setRefreshing(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, refetchers);
+  }, []);
   return { refreshing, onRefresh };
 }
 

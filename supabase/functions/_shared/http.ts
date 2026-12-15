@@ -106,3 +106,12 @@ const SPAM_WORDS = /(https?:|www\.|\.com|\.io|\.xyz|\.net|\.org|claim|airdrop|re
 export function looksLikeSpam(...texts: (string | undefined | null)[]): boolean {
   return texts.some((t) => !!t && SPAM_WORDS.test(t));
 }
+
+/** Vergelijking in constante tijd, zodat het secret niet via responstijden te raden is. */
+export function safeEqual(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
