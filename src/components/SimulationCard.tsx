@@ -59,6 +59,9 @@ export function SimulationCard({
       {!loading && sim?.drains && (
         <Warning text="Let op: (bijna) je hele saldo van een token verlaat je wallet. Controleer of dit echt de bedoeling is." />
       )}
+      {!loading && sim?.grantsAccess && (
+        <Warning text="Let op: deze transactie geeft een ander adres toegang tot je tokens (het kan ze later weghalen). Onderteken alleen als je dit echt wilt." />
+      )}
       {!loading && !!sim?.unknownPrograms.length && (
         <Warning
           text={`Deze transactie gebruikt onbekende programma's (${sim.unknownPrograms.map(shortAddress).join(', ')}). Onderteken alleen als je de app vertrouwt.`}

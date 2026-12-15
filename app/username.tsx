@@ -1,6 +1,6 @@
 // @username kiezen (fase 3). Opgeslagen in Supabase; anderen kunnen je dan geld sturen via @naam.
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useProfile, useSetUsername } from '../src/api/hooks';
@@ -11,11 +11,9 @@ import { colors, fonts, radius, space, type } from '../src/theme';
 export default function Username() {
   const profile = useProfile();
   const save = useSetUsername();
-  const [value, setValue] = useState('');
-
-  useEffect(() => {
-    if (profile.data?.username) setValue(profile.data.username);
-  }, [profile.data?.username]);
+  // null = gebruiker heeft nog niets getypt: toon dan de huidige naam.
+  const [typed, setValue] = useState<string | null>(null);
+  const value = typed ?? profile.data?.username ?? '';
 
   const clean = value.replace(/^@/, '').toLowerCase();
   const valid = /^[a-z0-9_]{3,20}$/.test(clean);

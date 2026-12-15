@@ -176,6 +176,8 @@ en open je de **Orbit**-app op je telefoon (dus niet Expo Go).
 **Beveiliging die al aan staat:** elke backend-functie eist een geldige Privy-login en heeft een limiet per gebruiker
 per minuut (RPC 300, versturen 120, saldo/activiteit 30, NFT's 20, markt 90, profiel 40). Vreemden kunnen zo je
 Helius-tegoed niet opmaken. De limieten staan in `supabase/functions/*/index.ts` (`guard(req, naam, max)`).
+De controle faalt dicht: ontbreekt `PRIVY_APP_ID` in de Supabase-secrets, dan weigert elke functie (503). Is de
+database even weg, dan geldt een strengere noodlimiet per function-instance in plaats van géén limiet.
 
 ---
 
@@ -187,6 +189,7 @@ Helius-tegoed niet opmaken. De limieten staan in `supabase/functions/*/index.ts`
 | "Inloggen mislukt" bij Google/Apple | Check in Privy of de client met bundle ID `app.orbit.wallet` en scheme `orbit` bestaat (stap 1.4). |
 | Home blijft laden / "Externe dienst gaf fout" | Check `HELIUS_API_KEY` in Supabase-secrets en de logs: Supabase → Edge Functions → portfolio → Logs. |
 | "Server mist instelling X" | Die secret staat niet in Supabase. Vul `supabase/.env` aan en upload opnieuw. |
+| "Server is niet goed ingesteld (login ontbreekt)" | `PRIVY_APP_ID` staat niet als Supabase-secret. Zet hem en upload opnieuw. |
 | "Sessie verlopen" bij username of adresboek | `PRIVY_APP_ID` of `PRIVY_APP_SECRET` in Supabase klopt niet. |
 | Chart leeg | Token heeft geen pool op GeckoTerminal (heel nieuw of illiquide), of GeckoTerminal-limiet (30/min) geraakt. Met een Birdeye-key is dit stabieler. |
 | "Jupiter is even druk" bij swappen | Keyless limiet geraakt. Zet `JUPITER_API_KEY` in Supabase en deploy de functie `jupiter`. |

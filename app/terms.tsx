@@ -102,7 +102,7 @@ export default function Terms() {
         </FadeIn>
 
         <Check checked={risks} onPress={() => setRisks(!risks)}>
-          Ik begrijp deze risico's.
+          Ik begrijp deze risico&apos;s.
         </Check>
         <Check checked={terms} onPress={() => setTerms(!terms)}>
           Ik ga akkoord met de {link('gebruiksvoorwaarden', config.termsUrl)} en heb de {link('privacyverklaring', config.privacyUrl)} gelezen.
