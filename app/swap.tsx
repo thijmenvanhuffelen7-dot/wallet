@@ -21,7 +21,7 @@ import { Icon } from '../src/components/Icon';
 import { SimulationCard, Warning } from '../src/components/SimulationCard';
 import { Button, Card, CircleButton, Divider, Header, Pill, Row, TokenIcon } from '../src/components/ui';
 import { config, isDemo } from '../src/config';
-import { formatAmount, formatEur, normalizeAmount, parseAmount } from '../src/format';
+import { amountToInput, formatAmount, formatEur, normalizeAmount, parseAmount, sanitizeAmountInput } from '../src/format';
 import { buildSwapTransaction, getQuote, routeLabel, type QuoteResult } from '../src/lib/jupiter';
 import { simulate, type SimulationResult } from '../src/lib/simulate';
 import { fromRawAmount, getMintDecimals, SOL_MINT, toRawAmount } from '../src/lib/solana';
@@ -249,7 +249,7 @@ export default function Swap() {
             <View style={styles.line}>
               <TextInput
                 value={amountText}
-                onChangeText={(v) => setAmountText(v.replace(/[^0-9.,]/g, ''))}
+                onChangeText={(v) => setAmountText(sanitizeAmountInput(v, from.decimals ?? 9))}
                 placeholder="0"
                 placeholderTextColor={colors.textSecondary}
                 keyboardType="decimal-pad"
@@ -264,7 +264,7 @@ export default function Swap() {
               <Pressable
                 onPress={() => {
                   const max = from.mint === SOL_MINT ? Math.max(0, from.balance - 0.01) : from.balance;
-                  setAmountText(String(+max.toFixed(6)).replace('.', ','));
+                  setAmountText(amountToInput(max, Math.min(from.decimals ?? 6, 6)));
                 }}
               >
                 <Text style={[type.small, { color: colors.accent }]}>Saldo {formatAmount(from.balance)}</Text>

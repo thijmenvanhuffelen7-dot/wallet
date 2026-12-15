@@ -30,6 +30,15 @@ export default function Settings() {
   const username = profile.data?.username;
 
   async function toggleBiometrics(on: boolean) {
+    if (!on && Platform.OS !== 'web') {
+      // Uitzetten vraagt óók om Face ID/vingerafdruk: anders kan iemand met je ontgrendelde telefoon
+      // de beveiliging uitzetten en daarna zonder controle geld versturen.
+      const enrolled = (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync());
+      if (enrolled) {
+        const res = await LocalAuthentication.authenticateAsync({ promptMessage: 'Biometrie uitschakelen' });
+        if (!res.success) return;
+      }
+    }
     if (on && Platform.OS !== 'web') {
       const enrolled = (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync());
       if (!enrolled) {

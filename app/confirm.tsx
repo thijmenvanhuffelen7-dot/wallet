@@ -87,7 +87,9 @@ export default function Confirm() {
     }
   }
 
-  const blocked = !isDemo && (preparing || !!prepError || !tx);
+  // Hard regel: alleen ondertekenen als de simulatie gelukt is. Een mislukte simulatie = transactie zou falen
+  // (en kost dan alsnog netwerkkosten), of er klopt iets niet.
+  const blocked = !isDemo && (preparing || !!prepError || !tx || !sim?.ok);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>

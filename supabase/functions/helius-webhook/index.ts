@@ -21,9 +21,18 @@ async function symbolOf(mint: string): Promise<string> {
   }
 }
 
+/** Vergelijking in constante tijd, zodat het secret niet via responstijden te raden is. */
+function safeEqual(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
 Deno.serve(async (req) => {
   const secret = Deno.env.get('HELIUS_WEBHOOK_SECRET') ?? '';
-  if (!secret || req.headers.get('authorization') !== secret) return new Response('unauthorized', { status: 401 });
+  if (!secret || !safeEqual(req.headers.get('authorization') ?? '', secret)) return new Response('unauthorized', { status: 401 });
 
   const txs = (await req.json().catch(() => [])) as EnhancedTx[];
   if (!Array.isArray(txs) || !txs.length) return new Response('ok');

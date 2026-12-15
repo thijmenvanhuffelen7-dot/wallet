@@ -8,8 +8,8 @@ import { resolveUsername, useContacts, useNfts, usePortfolio } from '../src/api/
 import { useAddress } from '../src/auth';
 import { Icon } from '../src/components/Icon';
 import { Button, CircleButton, Header, TokenIcon } from '../src/components/ui';
-import { formatAmount, formatEur, isUsername, normalizeAmount, parseAmount, shortAddress } from '../src/format';
-import { isValidPublicKey } from '../src/lib/solana';
+import { amountToInput, formatAmount, formatEur, isUsername, normalizeAmount, parseAmount, sanitizeAmountInput, shortAddress } from '../src/format';
+import { isValidPublicKey, SOL_MINT } from '../src/lib/solana';
 import { useSendDraft } from '../src/send';
 import { useSettings } from '../src/settings';
 import { colors, fonts, radius, space, type } from '../src/theme';
@@ -50,12 +50,14 @@ export default function Send() {
   const contactMatch = contacts.data?.find((c) => c.name.toLowerCase() === trimmed.toLowerCase());
   const recipientOk = isValidPublicKey(trimmed) || isUsername(trimmed) || !!contactMatch;
   const tooMuch = !nft && !!token && amount > token.balance;
-  const canContinue = recipientOk && (nft ? true : !!token && amount > 0 && !tooMuch);
+  // Compressed/pNFT's kunnen we niet met een gewone transfer versturen (ook niet via een ?nft=-link).
+  const nftBlocked = !!nft && (nft.compressed || !nft.transferable);
+  const canContinue = recipientOk && (nft ? !nftBlocked : !!token && amount > 0 && !tooMuch);
 
   function setMax() {
     if (!token) return;
     const max = token.isNative ? Math.max(0, token.balance - SOL_FEE_RESERVE) : token.balance;
-    setAmountText(String(+max.toFixed(Math.min(token.decimals, 9))).replace('.', ','));
+    setAmountText(amountToInput(max, token.decimals));
   }
 
   async function openScanner() {
@@ -70,13 +72,22 @@ export default function Send() {
     // Kaal adres of Solana Pay: "solana:<adres>?amount=1.5&spl-token=<mint>"
     const match = data.trim().match(/^(?:solana:)?([1-9A-HJ-NP-Za-km-z]{32,44})(?:\?(.*))?$/);
     if (!match) return;
+    setScanning(false);
+    setError(null);
     setRecipient(match[1]);
     const q = new URLSearchParams(match[2] ?? '');
     const amt = q.get('amount');
-    const splToken = q.get('spl-token');
-    if (splToken && tokens.some((t) => t.mint === splToken)) setMint(splToken);
-    if (amt && !nft) setAmountText(amt.replace('.', ','));
-    setScanning(false);
+    // Solana Pay: zonder spl-token wordt SOL gevraagd, mét spl-token die token.
+    const wanted = q.get('spl-token') ?? SOL_MINT;
+    if (nft || !amt) return;
+    const requested = tokens.find((t) => t.mint === wanted);
+    if (!requested) {
+      // Nooit het bedrag overnemen bij een ándere token: "10 USDC" mag geen "10 SOL" worden.
+      setError('De QR-code vraagt om een token die niet in je wallet zit. Alleen het adres is overgenomen.');
+      return;
+    }
+    setMint(requested.mint);
+    setAmountText(sanitizeAmountInput(amt, requested.decimals));
   }
 
   async function next() {
@@ -193,7 +204,7 @@ export default function Send() {
               <View style={styles.amountRow}>
                 <TextInput
                   value={amountText}
-                  onChangeText={(v) => setAmountText(v.replace(/[^0-9.,]/g, ''))}
+                  onChangeText={(v) => setAmountText(sanitizeAmountInput(v, token?.decimals ?? 9))}
                   placeholder="0"
                   placeholderTextColor={colors.textSecondary}
                   keyboardType="decimal-pad"
@@ -207,6 +218,11 @@ export default function Send() {
                 {tooMuch ? 'Onvoldoende saldo' : `≈ ${formatEur(amount * (token?.priceEur ?? 0))}`}
               </Text>
             </>
+          )}
+          {nftBlocked && (
+            <Text style={[type.small, { color: colors.loss, marginTop: space.md }]}>
+              Deze NFT kan nog niet vanuit Orbit verstuurd worden.
+            </Text>
           )}
           {error && <Text style={[type.small, { color: colors.loss, marginTop: space.md }]}>{error}</Text>}
         </ScrollView>

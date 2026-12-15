@@ -57,6 +57,9 @@ export function isValidPublicKey(value: string): boolean {
 /** "1,5" / "1.5" → raw bigint met `decimals` decimalen, zonder float-afronding. */
 export function toRawAmount(amount: string | number, decimals: number): bigint {
   const str = (typeof amount === 'number' ? amount.toFixed(Math.min(decimals, 12)) : amount).replace(',', '.').trim();
+  // Strikt: alleen "123" of "123.45". Alles anders (meerdere punten, minteken, exponent) weigeren
+  // in plaats van stilletjes een ander bedrag te versturen.
+  if (!/^\d*(\.\d*)?$/.test(str) || str === '' || str === '.') throw new Error('Ongeldig bedrag.');
   const [whole, frac = ''] = str.split('.');
   const fracPadded = (frac + '0'.repeat(decimals)).slice(0, decimals);
   return BigInt(whole || '0') * 10n ** BigInt(decimals) + BigInt(fracPadded || '0');
@@ -193,6 +196,7 @@ export async function sendSigned(tx: VersionedTransaction): Promise<string> {
         // Laatste check: misschien is hij nét geland.
         const final = (await connection.getSignatureStatuses([signature], { searchTransactionHistory: true }).catch(() => null))?.value[0];
         if (final && !final.err) return signature;
+        if (final?.err) throw friendlyError(new Error(JSON.stringify(final.err)));
         throw new Error('Transactie verlopen voordat het netwerk hem oppakte. Er is niets afgeschreven, probeer het opnieuw.');
       }
     }

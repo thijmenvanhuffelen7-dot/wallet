@@ -1,5 +1,6 @@
 // JSON-RPC proxy naar Helius. De app praat via @solana/web3.js met deze URL; de Helius-key blijft hier.
-// Alleen methodes die een wallet nodig heeft zijn toegestaan.
+// Alleen methodes die een wallet nodig heeft zijn toegestaan. Bewust NIET getProgramAccounts:
+// de app gebruikt hem niet en het is de duurste call bij Helius (misbruik = tegoed op).
 import { guard, enforceRateLimit } from '../_shared/guard.ts';
 import { corsHeaders, HttpError } from '../_shared/http.ts';
 import { rpcUrl } from '../_shared/helius.ts';
@@ -13,7 +14,6 @@ const ALLOWED = new Set([
   'getMinimumBalanceForRentExemption',
   'getMultipleAccounts',
   'getParsedAccountInfo',
-  'getProgramAccounts',
   'getRecentPrioritizationFees',
   'getSignatureStatuses',
   'getSignaturesForAddress',
@@ -51,6 +51,9 @@ Deno.serve(async (req) => {
     return new Response('Ongeldige JSON', { status: 400, headers: corsHeaders });
   }
   const calls = Array.isArray(body) ? body : [body];
+  if (!calls.length || calls.some((c) => !c || typeof c !== 'object' || typeof c.method !== 'string')) {
+    return new Response('Ongeldig JSON-RPC verzoek', { status: 400, headers: corsHeaders });
+  }
   if (calls.length > 50) return new Response('Te veel calls', { status: 400, headers: corsHeaders });
   const blocked = calls.find((c) => !ALLOWED.has(c.method));
   if (blocked) {
