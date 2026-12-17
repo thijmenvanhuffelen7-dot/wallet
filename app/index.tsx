@@ -44,7 +44,7 @@ export default function Welcome() {
           Orbit
         </Text>
         <Text style={[type.body, styles.promise]}>
-          Jouw Solana-wallet. Inloggen zonder seed phrase, versturen en swappen in een paar tikken.
+          Een Solana-wallet. Je logt in met Google, Apple of je e-mail, dus je hebt geen seed phrase nodig.
         </Text>
       </FadeIn>
       <FadeIn delay={120} style={{ gap: space.md }}>
@@ -57,8 +57,7 @@ export default function Welcome() {
         <Button label="Doorgaan met Apple" variant="secondary" loading={busy === 'apple'} disabled={busy === 'google'} onPress={() => login('apple')} />
         <Button label="Doorgaan met e-mail" variant="outline" disabled={!!busy} onPress={() => router.push('/login')} />
         <Text style={[type.small, { textAlign: 'center', marginTop: space.sm, fontSize: 12 }]}>
-          Je wallet wordt automatisch aangemaakt. Jij beheert je eigen geld. Na het inloggen lees en accepteer je de
-          voorwaarden.
+          Bij de eerste keer inloggen maken we je wallet aan. Daarna vragen we je de voorwaarden te accepteren.
         </Text>
       </FadeIn>
     </SafeAreaView>

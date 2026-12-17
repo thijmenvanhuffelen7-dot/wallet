@@ -123,7 +123,7 @@ export default function Home() {
             <View style={{ flex: 1 }}>
               <Text style={type.list}>SOL staken</Text>
               <Text style={type.small}>
-                {apy.data ? `Verdien nu zo'n ${formatApy(apy.data.apy)} per jaar` : 'Laat je SOL rendement opleveren'}
+                {apy.data ? `Nu zo'n ${formatApy(apy.data.apy)} per jaar via JupSOL` : 'Via JupSOL'}
               </Text>
             </View>
             <View style={styles.cardCta}>

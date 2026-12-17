@@ -10,7 +10,7 @@ import { Button, Card, Divider, friendlyError, Header, Row, TokenIcon } from '..
 import { config, isDemo } from '../src/config';
 import { formatAmount, formatEur, shortAddress } from '../src/format';
 import { simulate, type SimulationResult } from '../src/lib/simulate';
-import { buildTransfer } from '../src/lib/solana';
+import { buildTransfer, SOL_MINT } from '../src/lib/solana';
 import { TX_MAX_AGE_MS, useSendTransaction } from '../src/lib/tx';
 import { refreshAfterTx } from '../src/query';
 import { useSendDraft } from '../src/send';
@@ -96,7 +96,7 @@ export default function Confirm() {
       <Header title="Bevestigen" />
       <ScrollView contentContainerStyle={{ padding: space.xl }}>
         <View style={{ alignItems: 'center', gap: space.sm, marginBottom: space.lg }}>
-          <TokenIcon symbol={draft.symbol} color={draft.color} logo={draft.logo} size={56} />
+          <TokenIcon symbol={draft.symbol} color={draft.color} logo={draft.logo} mint={draft.nftName ? null : (draft.mint ?? SOL_MINT)} size={56} />
           <Text
             style={[type.balance, { fontSize: 36, textAlign: 'center' }]}
             adjustsFontSizeToFit

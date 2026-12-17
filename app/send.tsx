@@ -201,7 +201,7 @@ export default function Send() {
               >
                 {token ? (
                   <>
-                    <TokenIcon symbol={token.symbol} color={token.color} logo={token.logo} size={36} />
+                    <TokenIcon symbol={token.symbol} color={token.color} logo={token.logo} mint={token.mint} size={36} />
                     <View style={{ flex: 1 }}>
                       <Text style={type.list}>{token.symbol}</Text>
                       <Text style={type.small}>Saldo {formatAmount(token.balance)}</Text>
@@ -290,7 +290,7 @@ export default function Send() {
                     setPicker(null);
                   }}
                 >
-                  <TokenIcon symbol={t.symbol} color={t.color} logo={t.logo} size={36} />
+                  <TokenIcon symbol={t.symbol} color={t.color} logo={t.logo} mint={t.mint} size={36} />
                   <Text style={[type.list, { flex: 1 }]} numberOfLines={1}>{t.name}</Text>
                   <Text style={type.small}>{formatAmount(t.balance)}</Text>
                 </Pressable>

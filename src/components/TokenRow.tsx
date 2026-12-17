@@ -21,7 +21,7 @@ export const TokenRow = memo(function TokenRow({ token, onPress }: { token: Toke
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <TokenIcon symbol={token.symbol} color={token.color} logo={token.logo} />
+      <TokenIcon symbol={token.symbol} color={token.color} logo={token.logo} mint={token.mint} />
       <View style={{ flex: 1 }}>
         <Text style={type.list} numberOfLines={1}>{token.name}</Text>
         <Text style={type.small}>

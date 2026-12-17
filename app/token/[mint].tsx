@@ -90,7 +90,7 @@ export default function TokenDetail() {
     <ScrollView style={{ backgroundColor: colors.card }} contentContainerStyle={styles.root}>
       <FadeIn>
       <View style={styles.head} accessible accessibilityRole="header" accessibilityLabel={`${name}, ${symbol}`}>
-        <TokenIcon symbol={symbol} color={color} logo={logo} size={40} />
+        <TokenIcon symbol={symbol} color={color} logo={logo} mint={mint} size={40} />
         <View style={{ flex: 1 }}>
           <Text style={type.list} numberOfLines={1}>{name}</Text>
           <Text style={type.small}>{symbol}</Text>
