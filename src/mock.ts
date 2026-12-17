@@ -27,11 +27,11 @@ const marketExtra: Record<string, Partial<MarketToken>> = {
 };
 
 export const trending: MarketToken[] = [
-  { mint: '7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr', symbol: 'POPCAT', name: 'Popcat', priceEur: 0.41, change24h: 24.3, viewers: 1840, marketCapEur: 402_000_000, color: '#FF7AB6' },
-  { mint: 'HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3', symbol: 'PYTH', name: 'Pyth Network', priceEur: 0.27, change24h: 8.1, viewers: 960, marketCapEur: 980_000_000, color: '#B07CFF' },
-  { mint: '4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R', symbol: 'RAY', name: 'Raydium', priceEur: 2.85, change24h: -2.4, viewers: 712, marketCapEur: 830_000_000, color: '#5AC8FA' },
-  { mint: 'jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL', symbol: 'JTO', name: 'Jito', priceEur: 2.1, change24h: 5.6, viewers: 530, marketCapEur: 640_000_000, color: '#7FE0A7' },
-  { mint: 'orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE', symbol: 'ORCA', name: 'Orca', priceEur: 1.9, change24h: -6.2, viewers: 288, marketCapEur: 110_000_000, color: '#FFD166' },
+  { mint: '7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr', symbol: 'POPCAT', name: 'Popcat', priceEur: 0.41, change24h: 24.3, marketCapEur: 402_000_000, color: '#FF7AB6' },
+  { mint: 'HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3', symbol: 'PYTH', name: 'Pyth Network', priceEur: 0.27, change24h: 8.1, marketCapEur: 980_000_000, color: '#B07CFF' },
+  { mint: '4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R', symbol: 'RAY', name: 'Raydium', priceEur: 2.85, change24h: -2.4, marketCapEur: 830_000_000, color: '#5AC8FA' },
+  { mint: 'jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL', symbol: 'JTO', name: 'Jito', priceEur: 2.1, change24h: 5.6, marketCapEur: 640_000_000, color: '#7FE0A7' },
+  { mint: 'orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE', symbol: 'ORCA', name: 'Orca', priceEur: 1.9, change24h: -6.2, marketCapEur: 110_000_000, color: '#FFD166' },
 ];
 
 export function mockPortfolio(): Portfolio {

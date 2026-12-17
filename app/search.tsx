@@ -76,7 +76,7 @@ export default function Search() {
             accessibilityLabel={`${item.name}, ${item.symbol}, ${formatEur(item.priceEur)}`}
             accessibilityHint="Opent details"
           >
-            <TokenIcon symbol={item.symbol} color={item.color} logo={item.logo} size={40} />
+            <TokenIcon symbol={item.symbol} color={item.color} logo={item.logo} mint={item.mint} size={40} />
             <View style={{ flex: 1 }}>
               <Text style={type.list} numberOfLines={1}>{item.name}</Text>
               <Text style={type.small}>{item.symbol}</Text>

@@ -33,15 +33,15 @@ export default function Stake() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="SOL staken" />
       <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>
-        <Text style={type.h1}>Laat je SOL voor je werken</Text>
+        <Text style={type.h1}>Staken via JupSOL</Text>
         <Text style={[type.body, { color: colors.textSecondary, lineHeight: 23 }]}>
-          Je ruilt SOL in voor JupSOL. JupSOL groeit elk Solana-tijdvak (ongeveer elke 2 dagen) in waarde ten opzichte van SOL,
+          Je ruilt SOL in voor JupSOL. JupSOL groeit elk Solana-tijdvak (ongeveer elke 2 dagen) in waarde ten opzichte van SOL,{' '}
           {apyText ? `op dit moment zo'n ${apyText} per jaar` : 'meestal enkele procenten per jaar'}. Terug naar SOL kan altijd direct.
         </Text>
 
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <TokenIcon symbol="J" color={colors.gain} logo={jupsol?.logo} size={40} />
+            <TokenIcon symbol="JupSOL" color={colors.gain} logo={jupsol?.logo} mint={JUPSOL_MINT} size={40} />
             <View style={{ flex: 1 }}>
               <Text style={type.label}>Gestaakt</Text>
               {loading ? (

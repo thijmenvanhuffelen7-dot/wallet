@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { BUTTON_HEIGHT, colors, fonts, radius, space, type } from '../theme';
 import { Icon, type IconName } from './Icon';
+import { bundledLogo } from '../tokenLogos';
 
 type ButtonProps = {
   label: string;
@@ -112,17 +113,34 @@ export function Pill({
   );
 }
 
-/** Rond token-icoon: logo als dat er is, anders de eerste letter op een kleur. */
-export function TokenIcon({ symbol, color, size = 44, logo }: { symbol: string; color: string; size?: number; logo?: string | null }) {
+/**
+ * Rond token-icoon. Volgorde: meegebundeld logo (bekende mint) → logo-URL uit de metadata →
+ * eerste letter op een kleur.
+ */
+export function TokenIcon({
+  symbol,
+  color,
+  size = 44,
+  logo,
+  mint,
+}: {
+  symbol: string;
+  color: string;
+  size?: number;
+  logo?: string | null;
+  mint?: string | null;
+}) {
   const [failed, setFailed] = useStateRN(false);
-  if (logo && !failed) {
+  const local = bundledLogo(mint);
+  const source = local ?? (logo && !failed ? logo : undefined);
+  if (source) {
     return (
       <Image
-        source={logo}
+        source={source}
         onError={() => setFailed(true)}
         cachePolicy="memory-disk"
-        recyclingKey={logo}
-        transition={120}
+        recyclingKey={mint ?? logo ?? undefined}
+        transition={local ? 0 : 120}
         style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.pill }}
       />
     );

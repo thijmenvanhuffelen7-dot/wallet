@@ -469,7 +469,7 @@ function TokenPicker({
               accessibilityRole="button"
               accessibilityLabel={`${t.symbol}, ${t.name}${t.balance > 0 ? `, saldo ${formatAmount(t.balance)}` : ''}`}
             >
-              <TokenIcon symbol={t.symbol} color={t.color} logo={t.logo} size={36} />
+              <TokenIcon symbol={t.symbol} color={t.color} logo={t.logo} mint={t.mint} size={36} />
               <View style={{ flex: 1 }}>
                 <Text style={type.list}>{t.symbol}</Text>
                 <Text style={type.small} numberOfLines={1}>{t.name}</Text>
@@ -503,7 +503,7 @@ function TokenButton({ token, onPress, side }: { token: SwapToken; onPress: () =
       accessibilityLabel={`${side} ${token.symbol}`}
       accessibilityHint="Kies een andere token"
     >
-      <TokenIcon symbol={token.symbol} color={token.color} logo={token.logo} size={28} />
+      <TokenIcon symbol={token.symbol} color={token.color} logo={token.logo} mint={token.mint} size={28} />
       <Text style={[type.list, { fontSize: 16 }]}>{token.symbol}</Text>
       <Icon name="chevron-down" size={16} color={colors.textSecondary} />
     </Pressable>

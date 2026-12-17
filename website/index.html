@@ -45,10 +45,11 @@
 <script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
 <link rel="modulepreload" href="assets/moments/moments.js">
 <link rel="modulepreload" href="assets/moments/lib.js">
-<link rel="modulepreload" href="assets/moments/iris-opens/moment.js">
 <!-- page CSS: alleen binnen de visuals (de telefoons met echte app-schermen) en één --p-h per kaartgroep -->
 <style>
   .logo-ring { width: 30px; height: 30px; flex: none; }
+  /* effen kaarten achter de telefoons: geen lucht-verloop uit de kit */
+  .frame, .panel { background: var(--p-surface) !important; background-image: none !important; border: 1px solid #1f1f24; }
   .device { position: relative; width: var(--dev-w, 300px); aspect-ratio: 390 / 844; border-radius: 40px; border: 1px solid rgba(242,244,246,.14); background: #000; overflow: hidden; }
   .device > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
   .hero__media.device-stage { display: flex; justify-content: center; align-items: flex-start; padding-top: 56px; overflow: hidden; }
@@ -82,13 +83,6 @@
 </style>
 </head>
 <body>
-<!-- type: software (fintech-app, site-kind software)
-     deal: hero split, nav nav-centre (nav-cards gedeeld, zonder foto's opnieuw: nav-centre), close close-type,
-     footer footer-dark, rhythm space, buttons arrow, mark: het eigen Orbit-logo van de klant (ring), grounds paper/topglow niet gebruikt,
-     palette: de eigen merkkleuren van de app (start.mjs brand: #0a0a0b, accent #ff7a1a), type host (Host Grotesk + JetBrains Mono),
-     effect grain-gradient in het hero-kader, data-ground sky
-     moments: iris-opens op #simulatie (de eigen sectie op een andere ondergrond) -->
-
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top">Naar de inhoud</a>
@@ -158,12 +152,11 @@
   <section class="hero hero--split" data-enter aria-labelledby="hero-h">
     <div class="wrap"><div class="hero-text grid hero__grid">
       <div class="hero__text span-5">
-        <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>Wachtlijst open voor iPhone en Android</p>
         <h1 id="hero-h">Solana-wallet zonder seed phrase</h1>
         <p class="hero__lead">Log in met Google, Apple of e-mail en je wallet staat klaar. Orbit laat vóór elke transactie zien wat er uit je wallet gaat. Swappen kost 0,5%.</p>
         <div class="btn-row"><a class="btn btn--primary" href="#contact">Kom op de wachtlijst<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a></div>
       </div>
-      <div class="hero__media device-stage span-6 start-7" data-fx="grain-gradient" data-fx-seed="7">
+      <div class="hero__media device-stage span-6 start-7">
         <div class="device"><img src="img/home.webp" srcset="img/home-390.webp 390w, img/home.webp 780w" sizes="(max-width: 639px) 240px, 320px" alt="Het Home-scherm van Orbit met een saldo van 5.058,64 euro en de tokens Solana, USD Coin, Jupiter, Bonk en dogwifhat" fetchpriority="high"></div>
       </div>
     </div></div>
@@ -191,16 +184,16 @@
     <div class="wrap">
       <div class="group">
         <div class="section-head">
-          <h2 id="functies-h">Versturen, staken en zoeken in één app</h2>
+          <h2 id="functies-h">Wat de app kan</h2>
         </div>
         <div class="grid">
           <article class="card card--row card--open span-6">
-            <h3>Stuurt geld naar een @naam</h3>
-            <p>Typ @lisa in plaats van een adres van 44 tekens. Orbit zoekt het adres er zelf bij.</p>
+            <h3>Versturen naar een @naam</h3>
+            <p>Typ @lisa in plaats van een adres van 44 tekens. Orbit zoekt het adres op en laat het zien voordat je verstuurt.</p>
             <div class="panel"><img class="slice" src="img/send-crop.webp" alt="Versturen naar @lisa: 2,5 SOL, met de knop MAX" loading="lazy"></div>
           </article>
           <article class="card card--row card--open span-6">
-            <h3>Vraagt Face ID per transactie</h3>
+            <h3>Face ID bij elke transactie</h3>
             <p>Zet het aan in Instellingen. Daarna kan niemand iets versturen met alleen je ontgrendelde telefoon.</p>
             <div class="panel"><img class="slice" src="img/settings-crop.webp" alt="Instellingen met de schakelaars voor spam verbergen en Face ID bij transacties" loading="lazy"></div>
           </article>
@@ -208,12 +201,12 @@
       </div>
       <div class="grid">
         <article class="card card--row card--open span-6">
-          <h3>Ruilt SOL voor JupSOL</h3>
+          <h3>Staken via JupSOL</h3>
           <p>JupSOL groeit elk tijdvak in waarde ten opzichte van SOL. Terugruilen kan op elk moment.</p>
           <div class="panel"><img class="slice" src="img/stake-crop.webp" alt="Het scherm SOL staken met het saldo in JupSOL en het verwachte rendement" loading="lazy"></div>
         </article>
         <article class="card card--row card--open span-6">
-          <h3>Toont de koers van elke token</h3>
+          <h3>Koers en grafiek per token</h3>
           <p>Zoek op naam of contractadres. Je ziet de prijs in euro en de verandering over 24 uur.</p>
           <div class="panel"><img class="slice" src="img/search-crop.webp" alt="Zoeken met een lijst tokens, hun prijs in euro en verandering over 24 uur" loading="lazy"></div>
         </article>
@@ -221,7 +214,7 @@
     </div>
   </section>
 
-  <section class="section ground-surface" id="simulatie" aria-labelledby="simulatie-h" data-moment="iris-opens" data-moment-opts='{"from": "base"}'>
+  <section class="section ground-surface" id="simulatie" aria-labelledby="simulatie-h">
     <div class="wrap">
       <div class="grid">
         <div class="span-5 stack-4">

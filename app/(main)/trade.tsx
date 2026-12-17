@@ -2,7 +2,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Icon } from '../../src/components/Icon';
 import { Card, ChangeText, EmptyState, ErrorState, Pill, Skeleton, SkeletonList, TokenIcon } from '../../src/components/ui';
 import { useManualRefresh } from '../../src/query';
 import { useTrending } from '../../src/api/hooks';
@@ -56,16 +55,10 @@ export default function Trade() {
             style={({ pressed }) => pressed && { opacity: 0.8 }}
           >
             <Card style={styles.trendCard}>
-              <TokenIcon symbol={t.symbol} color={t.color} logo={t.logo} size={40} />
+              <TokenIcon symbol={t.symbol} color={t.color} logo={t.logo} mint={t.mint} size={40} />
               <Text style={[type.list, { marginTop: space.md }]} numberOfLines={1}>{t.symbol}</Text>
               <Text style={type.small}>{formatEur(t.priceEur)}</Text>
               <ChangeText pct={t.change24h} />
-              {!!t.viewers && (
-                <View style={styles.viewers}>
-                  <Icon name="eye" size={14} color={colors.textSecondary} />
-                  <Text style={[type.small, { fontSize: 12 }]}>{t.viewers.toLocaleString('nl-NL')} kijkers</Text>
-                </View>
-              )}
             </Card>
           </Pressable>
         ))}
@@ -95,7 +88,7 @@ export default function Trade() {
             accessibilityHint="Opent details"
           >
             <Text style={[type.small, { width: 22, fontVariant: ['tabular-nums'] }]}>{i + 1}</Text>
-            <TokenIcon symbol={t.symbol} color={t.color} logo={t.logo} size={40} />
+            <TokenIcon symbol={t.symbol} color={t.color} logo={t.logo} mint={t.mint} size={40} />
             <View style={{ flex: 1 }}>
               <Text style={type.list} numberOfLines={1}>{t.name}</Text>
               <Text style={type.small}>{t.marketCapEur ? `${formatCompact(t.marketCapEur)} MC` : t.symbol}</Text>
@@ -114,7 +107,6 @@ export default function Trade() {
 const styles = StyleSheet.create({
   cards: { paddingHorizontal: space.lg, gap: space.md, paddingTop: space.md },
   trendCard: { width: 150 },
-  viewers: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: space.sm },
   filters: { paddingHorizontal: space.lg, gap: space.sm, paddingVertical: space.md },
   rank: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
 });
